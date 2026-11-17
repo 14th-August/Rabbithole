@@ -202,6 +202,17 @@ function ImageGallery({ imageUrls }: { imageUrls: string[] }) {
     );
   }
 
+  // Centered rather than inside the horizontal scroller below: a lone image
+  // left-anchored in a wide card reads as a layout accident, and there's
+  // nothing to scroll to.
+  if (imageUrls.length === 1) {
+    return (
+      <View style={styles.singlePhoto}>
+        <Image source={{ uri: imageUrls[0] }} style={styles.galleryImage} contentFit="cover" />
+      </View>
+    );
+  }
+
   return (
     <ScrollView
       horizontal
@@ -295,6 +306,9 @@ const styles = StyleSheet.create({
   },
   noPhotoGlyph: {
     color: PLACEHOLDER,
+  },
+  singlePhoto: {
+    alignItems: "center",
   },
   galleryContent: {
     gap: 8,
