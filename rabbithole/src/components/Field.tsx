@@ -1,11 +1,8 @@
-/**
- * The pill text field.
- *
- * The pill geometry every text input wears, the error colouring that marks one
- * sentence; the field itself does not know. Extracted from `sign-in`, `sign-up` and
- * Returns: a pill-wrapped `TextInput`, with a {@link FieldError} below it when
- * `error` is set.
- */
+/*
+ * Date: 2026-10-27
+ * Field: the pill text input, with FieldError wired in below it.
+ * Used by every form in the app.
+*/
 
 import type { ReactNode } from "react";
 import {
@@ -20,14 +17,11 @@ import {
 
 import { FieldError } from "@/components/FieldError";
 
-/**
- * Type scale for the entered text.
- *
- * A small local map rather than a shared module: `verify` wants its six-digit
- * code at `title2` so it reads as the subject of the screen, and every other
- * field wants `body`. Two options is not a design system.
- */
-
+/*
+* Def: TEXT_SIZES
+* Desc: Type scale for the entered text. A local map, not a shared module --
+* `verify` wants its code at `title2`, every other field wants `body`.
+*/
 const TEXT_SIZES = {
   body: { fontSize: 16, fontWeight: "400" },
   title2: { fontSize: 20, fontWeight: "600", letterSpacing: -0.2 },
@@ -36,17 +30,12 @@ const TEXT_SIZES = {
 /** Which entry in {@link TEXT_SIZES} to use. */
 export type FieldVariant = keyof typeof TEXT_SIZES;
 
-/**
- * Leading, applied to MULTILINE fields and nothing else.
- *
- * `lineHeight` on a single-line `TextInput` is the bug it looks like a style:
- * the line box becomes taller than the glyphs need, the text settles toward the
- * bottom of it, and the shift shows up when the field blurs — because a focused
- * input is laid out by the platform's editor and a blurred one by RN. Every
- * field in the app sat a few points low after being typed into, for this reason.
- *
- * Multiline genuinely needs it: with no leading, wrapped lines touch.
- */
+/*
+* Def: LINE_HEIGHTS
+* Desc: Leading, for multiline fields only. On a single line it taller-boxes
+* the glyphs and settles them low once the field blurs; multiline genuinely
+* needs it, or wrapped lines touch.
+*/
 const LINE_HEIGHTS = {
   body: { lineHeight: 22 },
   title2: { lineHeight: 26 },
@@ -56,13 +45,8 @@ const LINE_HEIGHTS = {
 export interface FieldProps extends Omit<TextInputProps, "style"> {
   error?: string | null;
 
-  /**
-   * Sits inside the pill, before the text — a currency symbol, a `@`.
-   *
-   * Part of the value rather than decoration beside it, which is why it is in
-   * the pill and not a label above: "$" and "12.50" are one number, and a
-   * screen reader should not have to cross a container to read it.
-   */
+  /** Sits inside the pill, before the text -- a currency symbol, a `@`. Part
+   *  of the value, not decoration, so a screen reader reads it as one thing. */
   leading?: ReactNode;
 
   trailing?: ReactNode;
@@ -71,6 +55,12 @@ export interface FieldProps extends Omit<TextInputProps, "style"> {
   style?: StyleProp<ViewStyle>;
 }
 
+/*
+* Def: Field
+* Desc: The pill-wrapped TextInput every form uses, with FieldError rendered
+* below it when `error` is set.
+* Return: the field, errored or not.
+*/
 export function Field({
   error = null,
   leading,

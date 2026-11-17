@@ -20,10 +20,7 @@ export function markSignedIn(at: Date = new Date()): void {
   }
 }
 
-/**
- * Forgets the stamp so the next sign-in starts its own clock.
- * Returns nothing.
- */
+/** Forgets the stamp so the next sign-in starts its own clock. */
 export function clearSignInStamp(): void {
   try {
     localStorage.removeItem(STAMP_KEY);
@@ -31,7 +28,6 @@ export function clearSignInStamp(): void {
     console.warn("Could not clear the sign-in time:", error);
   }
 }
-
 
 export function isSessionStale(now: Date = new Date()): boolean {
   let raw: string | null = null;

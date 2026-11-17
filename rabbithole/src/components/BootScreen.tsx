@@ -1,7 +1,8 @@
-/**
- * The screen shown while the app works out who is signed in.
- * Returns: a full-screen branded placeholder with a spinner and optional line.
- */
+/*
+ * Date: 2026-10-30
+ * BootScreen: shown while the app works out who is signed in.
+ * Used by the root layout, before SessionProvider has read the stored token.
+*/
 
 import { Image } from "expo-image";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
@@ -13,12 +14,16 @@ const MARK_WIDTH = 76;
 
 /** Props for {@link BootScreen}. */
 interface BootScreenProps {
-  /**
-   * Optional line under the spinner.
-  */
+  /** Optional line under the spinner. */
   message?: string;
 }
 
+/*
+* Def: BootScreen
+* Desc: A full-screen branded placeholder, colour-matched to the native splash
+* so the handover between them is invisible.
+* Return: the spinner, with the optional message beneath it.
+*/
 export function BootScreen({ message }: BootScreenProps) {
   return (
     <View

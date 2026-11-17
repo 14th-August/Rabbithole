@@ -1,40 +1,26 @@
-/**
+/*
  * Date: 2026-10-28
- * Supabase client for the mobile app.
- * This is the single source of truth for the app's connection to the backend.
- * Builds the client, persists the session, and keeps tokens refreshed. 
- * Returns: the `supabase` singleton, and `Db` as the type every query takes.
- */
-
-/* We go with a localStorage session for multiple reasons
- * 1. The session bytes cap at 2048 bytes for AsyncStorage and we already hit the capacity
- * 2. The Browser handles the local storage and the package is lightweight on install.
- * 3. It's an implicit global, meaning we don't need to pass it as a variable.
- * 4. Trade offs with storage outweigh AsyncStorage.
+ * supabase: builds the client, persists the session, and keeps tokens refreshed.
+ * Used by every screen and query; `Db` is the type every query function takes.
 */
+
+// AsyncStorage caps a session at 2048 bytes and this app already hits it;
+// localStorage over SQLite does not.
 import "expo-sqlite/localStorage/install";
 
-/*
- * createClient: gets our supaBase client created
- * type SupaBaseClient: How our client is structure
- * AppState: Used to detect when the app is backgrounded and stop refreshing tokens
- * Platform: Used to detect if the app is running on web or native, so we can handle session detection accordingly
-*/
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { AppState, Platform } from "react-native";
 
 import type { Database } from "@/types";
 
-/**
- * The typed client, as a type.
- *
- * Every function in `src/lib/queries` takes one of these as its first argument
- * rather than importing the singleton, for two hard reasons: this module imports
- * `expo-sqlite`, which needs the native bridge, so a module-level singleton
- * would make the query layer untestable from a plain Node script; and testing
- * RLS means running the same query as two users at once, which needs two
- * clients. `import type` is safe from Node — TypeScript erases it entirely.
- */
+/*
+* Def: Db
+* Desc: The typed client, as a type -- not the singleton below. This module
+* imports expo-sqlite, which needs the native bridge, so a module-level
+* singleton would make the query layer untestable from plain Node; and testing
+* RLS means running the same query as two users at once, which needs two
+* clients. `import type` is safe from Node -- TypeScript erases it entirely.
+*/
 export type Db = SupabaseClient<Database>;
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -49,13 +35,8 @@ if (!supabaseUrl || !supabaseKey) {
   );
 }
 
-/**
- * The shared Supabase client. We use a Database object so
- * In other words, we let clients use the same db object for all queries, 
- * and we don't have to reload the db queries for each session.
- * This is mostly to support sqlite implementation so we 
- * dont drag the whole supabase client into memory for each query.
-**/
+/** The shared client every screen imports directly -- `Db` above is for
+ *  queries, so the query layer stays testable without this module. */
 export const supabase = createClient<Database>(supabaseUrl, supabaseKey, {
   auth: {
     storage: localStorage,
@@ -76,6 +57,3 @@ if (Platform.OS !== "web") {
     }
   });
 }
-
-// more notes: we pass in DB as the client and two login tokens fight
-// for the same session. We also pass db so we don;t hard wire to a specific client
