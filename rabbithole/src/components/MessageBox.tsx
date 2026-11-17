@@ -172,6 +172,14 @@ const styles = StyleSheet.create({
     alignItems: "flex-end",
     gap: 2,
     marginLeft: 12,
+    // Unset, this defaults to flexShrink: 0 -- fine for an ordinary title,
+    // but an exceptionally long one (a multi-book bundle's own title can run
+    // well past 100 characters) then claims its full natural width and
+    // squeezes `body`'s flex: 1 username/preview down toward zero, where
+    // numberOfLines=1 has nothing left to truncate into. Capped and allowed
+    // to shrink, so itemTitle's own truncation is what gives, not body's.
+    maxWidth: "45%",
+    flexShrink: 1,
   },
   itemTitle: {
     fontSize: 13,
