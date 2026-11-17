@@ -1,11 +1,9 @@
 /*
  * Date: 2026-11-16
  * The signed-in app's tab bar, plus the bell and profile glyphs floating over it.
- * Arranges every screen in src/app/(tabs), and provides BottomSheetModalProvider
- * to every screen in it -- Discover's listing detail sheet now, Saved's later.
+ * Arranges every screen in src/app/(tabs).
 */
 
-import { BottomSheetModalProvider } from "@gorhom/bottom-sheet";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
 // `expo-router` directly is the deprecated path in SDK 57.
@@ -74,19 +72,14 @@ export default function TabLayout() {
   const insets = useSafeAreaInsets();
 
   return (
-    /* Scoped here, not the root: every screen that presents a bottom sheet
-       (Discover's listing detail now, Saved's own copy later) lives inside
+    /* Scoped here, not the root: every screen that presents a popup card
+       (Discover's listing detail now, Saved's own copy too) lives inside
        this tab group -- the auth screens and the standalone profile/
        conversation routes never need it. */
-    <BottomSheetModalProvider>
-      {/* Spans exactly the tabs that render a heart. Discover and Saved both
-          stay mounted -- an unfocused tab is hidden, not unmounted -- so the
-          save state has to live above them or each screen keeps a private
-          copy that the other never sees. */}
-      <SavesProvider>
-        {/* Same reach as SavesProvider, for the same reason: NotificationsButton
-            and ProfileButton below read this across the same tab-group boundary. */}
-        <OverlayProvider>
+    <SavesProvider>
+      {/* Same reach as SavesProvider, for the same reason: NotificationsButton
+          and ProfileButton below read this across the same tab-group boundary. */}
+      <OverlayProvider>
         <View style={styles.screen}>
           <Tabs
             screenOptions={{
@@ -182,9 +175,8 @@ export default function TabLayout() {
           <NotificationsButton />
           <ProfileButton />
         </View>
-        </OverlayProvider>
-      </SavesProvider>
-    </BottomSheetModalProvider>
+      </OverlayProvider>
+    </SavesProvider>
   );
 }
 

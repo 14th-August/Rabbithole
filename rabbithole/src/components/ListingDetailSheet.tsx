@@ -1,20 +1,13 @@
 /*
  * Date: 2026-11-16
- * ListingDetailSheet: the bottom sheet a feed card taps through to.
- * Used by src/app/(tabs)/index.tsx.
+ * ListingDetailSheet: the centered popup a feed card taps through to.
+ * Used by src/app/(tabs)/index.tsx and src/app/(tabs)/saved.tsx.
 */
 
-import BottomSheet, {
-  BottomSheetBackdrop,
-  BottomSheetScrollView,
-  useBottomSheet,
-  type BottomSheetBackdropProps,
-} from "@gorhom/bottom-sheet";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { BlurView } from "expo-blur";
 import { Image } from "expo-image";
-import { useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { runOnJS, useAnimatedReaction } from "react-native-reanimated";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { Button } from "@/components/Button";
 import { FieldError } from "@/components/FieldError";
@@ -26,9 +19,9 @@ import {
 } from "@/lib/utils";
 import type { ListingDetail } from "@/types";
 
-/** Page background. The sheet's own content area, against the dimmed feed. */
+/** Page background. The card's own content area, against the dimmed feed. */
 const SURFACE_PAGE = "#F7F8FA";
-/** Card white. The sheet's handle area, matching FilterSheet's own surface. */
+/** Card white. The card's own surface, matching FilterSheet's. */
 const SURFACE_CARD = "#FFFFFF";
 /** Sunken fill. The no-photo placeholder and the tag chips. */
 const SURFACE_SUNKEN = "#EFF1F5";
@@ -45,15 +38,9 @@ const PLACEHOLDER = "#9AA4B4";
  *  bar's own selected state uses. */
 const BRAND_SELECTED = "#023b8b";
 
-/** The one snap point this sheet opens to -- a fraction of the screen,
- *  matching the instinct behind FilterSheet's own `maxHeight: 360`, not an
- *  attempt to fit content exactly. See the file-level note on why this is a
- *  fixed snap point rather than dynamic sizing. */
-const SNAP_POINTS = ["75%"];
-
 /** What {@link ListingDetailSheet} needs from the Discover screen. */
 export interface ListingDetailSheetProps {
-  /** `null` = nothing selected, or dismissed. Drives the sheet's `index`. */
+  /** `null` = nothing selected, or dismissed. Drives the card's `visible`. */
   listingId: string | null;
   detail: ListingDetail | null;
   isLoading: boolean;
@@ -75,21 +62,15 @@ export interface ListingDetailSheetProps {
 
 /*
 * Def: ListingDetailSheet
-* Desc: Opens (snaps to index 0) when `listingId` goes non-null, closes
-* (index -1) when it goes back to null -- either from the screen or from the
-* sheet's own swipe-down/backdrop-tap (`onClose`, wired back to the screen so
-* both paths clear the same state).
-*
-* This uses the always-mounted `BottomSheet`, controlled by `index`, rather
-* than the portal-based `BottomSheetModal` controlled by `.present()`/
-* `.dismiss()`. `BottomSheetModal` is the more natural fit for a sheet opened
-* from an arbitrary list item, and was the first thing tried here -- but on
-* this exact stack (@gorhom/bottom-sheet 5.2.14, React 19, RN new
-* architecture) its portal never mounts any content, a confirmed open
-* upstream bug, not something in this codebase. `BottomSheet` sidesteps the
-* portal entirely. Fixed `SNAP_POINTS` rather than `enableDynamicSizing` for
-* the same reason: dynamic sizing was the other half of that same bug report.
-* Return: the bottom sheet.
+* Desc: A centered, margined card over a dimmed backdrop -- plain `Modal`,
+* the same pattern FilterSheet already uses, not `@gorhom/bottom-sheet`.
+* That library is built for a sheet flush to the bottom edge, full width,
+* and cost three separate confirmed bugs on this stack (a portal that
+* wouldn't mount, a backdrop tap that never registered on web, a sheet
+* stranded mid-close on a navigation push) for exactly that shape -- a
+* margined, centered card doesn't need any of it, and a plain Modal's
+* `visible` prop has no equivalent stuck-animation state to strand.
+* Return: the popup.
 */
 export function ListingDetailSheet({
   listingId,
@@ -103,140 +84,102 @@ export function ListingDetailSheet({
   isSendingMessage,
   messageError,
 }: ListingDetailSheetProps) {
-  const sheetRef = useRef<BottomSheet>(null);
-
   const isOwnListing = viewerId !== null && detail !== null && viewerId === detail.seller.id;
 
   return (
-    <BottomSheet
-      ref={sheetRef}
-      index={listingId === null ? -1 : 0}
-      snapPoints={SNAP_POINTS}
-      enablePanDownToClose
-      onClose={onDismiss}
-      backdropComponent={DismissibleBackdrop}
-      backgroundStyle={styles.sheetBackground}
-      handleIndicatorStyle={styles.handleIndicator}
+    <Modal
+      visible={listingId !== null}
+      transparent
+      animationType="slide"
+      // Android hardware back dismisses the card, not the screen.
+      onRequestClose={onDismiss}
     >
-      <BottomSheetScrollView style={styles.content} contentContainerStyle={styles.contentContainer}>
-        {isLoading ? <LoadingState /> : null}
+      <View style={styles.overlay}>
+        {/* The backdrop is the dismiss target. Full-bleed and behind the card
+            in paint order, so a tap on the card reaches the card and a tap
+            anywhere else reaches this. BlurView for the blur itself; the
+            Pressable inside it carries the tap rather than needing a second
+            overlapping view. */}
+        <BlurView intensity={30} tint="dark" style={StyleSheet.absoluteFill}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={onDismiss}
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss"
+          />
+        </BlurView>
 
-        {!isLoading && error !== null ? <ErrorState message={error} /> : null}
+        <View style={styles.card}>
+          <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer}>
+            {isLoading ? <LoadingState /> : null}
 
-        {!isLoading && error === null && detail !== null ? (
-          <>
-            <Text style={styles.title}>{detail.title}</Text>
+            {!isLoading && error !== null ? <ErrorState message={error} /> : null}
 
-            <ImageGallery imageUrls={imageUrls} />
+            {!isLoading && error === null && detail !== null ? (
+              <>
+                <Text style={styles.title}>{detail.title}</Text>
 
-            <View style={styles.sellerConditionPriceRow}>
-              <Text style={styles.sellerUsername}>{detail.seller.username}</Text>
-              <Text style={styles.condition}>{formatCondition(detail.condition)}</Text>
-              <Text style={styles.price}>{formatPrice(detail.price_cents)}</Text>
-            </View>
+                <ImageGallery imageUrls={imageUrls} />
 
-            <Text style={styles.description}>{detail.description}</Text>
+                <View style={styles.sellerConditionPriceRow}>
+                  <Text style={styles.sellerUsername}>{detail.seller.username}</Text>
+                  <Text style={styles.condition}>{formatCondition(detail.condition)}</Text>
+                  <Text style={styles.price}>{formatPrice(detail.price_cents)}</Text>
+                </View>
 
-            {detail.meetup_spot !== null ? (
-              <View style={styles.section}>
-                <Text style={styles.sectionLabel}>Meetup details</Text>
-                <Text style={styles.meetupName}>{detail.meetup_spot.name}</Text>
-                {detail.meetup_spot.description !== null ? (
-                  <Text style={styles.meetupDescription}>{detail.meetup_spot.description}</Text>
-                ) : null}
-              </View>
-            ) : null}
+                <Text style={styles.description}>{detail.description}</Text>
 
-            <View style={styles.infoRows}>
-              <InfoRow label="Location" value={formatCampus(detail.campus)} />
-              <InfoRow
-                label="Payment method"
-                value={formatPaymentMethods(detail.accepts_cash, detail.accepts_etransfer)}
-              />
-              <InfoRow label="Category" value={detail.category.name} />
-            </View>
-
-            {detail.tags.length > 0 ? (
-              <View style={styles.tagRow}>
-                {detail.tags.map((tag) => (
-                  <View key={tag.id} style={styles.tagChip}>
-                    <Text style={styles.tagLabel}>{tag.name}</Text>
+                {detail.meetup_spot !== null ? (
+                  <View style={styles.section}>
+                    <Text style={styles.sectionLabel}>Meetup details</Text>
+                    <Text style={styles.meetupName}>{detail.meetup_spot.name}</Text>
+                    {detail.meetup_spot.description !== null ? (
+                      <Text style={styles.meetupDescription}>
+                        {detail.meetup_spot.description}
+                      </Text>
+                    ) : null}
                   </View>
-                ))}
-              </View>
+                ) : null}
+
+                <View style={styles.infoRows}>
+                  <InfoRow label="Location" value={formatCampus(detail.campus)} />
+                  <InfoRow
+                    label="Payment method"
+                    value={formatPaymentMethods(detail.accepts_cash, detail.accepts_etransfer)}
+                  />
+                  <InfoRow label="Category" value={detail.category.name} />
+                </View>
+
+                {detail.tags.length > 0 ? (
+                  <View style={styles.section}>
+                    <Text style={styles.sectionLabel}>Tags</Text>
+                    <View style={styles.tagRow}>
+                      {detail.tags.map((tag) => (
+                        <View key={tag.id} style={styles.tagChip}>
+                          <Text style={styles.tagLabel}>{tag.name}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  </View>
+                ) : null}
+
+                {!isOwnListing ? (
+                  <View style={styles.messageSellerBlock}>
+                    {messageError !== null ? <FieldError message={messageError} /> : null}
+                    <Button
+                      label="Message Seller"
+                      onPress={onMessageSeller}
+                      isPending={isSendingMessage}
+                      pressedColor={BRAND_SELECTED}
+                    />
+                  </View>
+                ) : null}
+              </>
             ) : null}
-
-            {!isOwnListing ? (
-              <View style={styles.messageSellerBlock}>
-                {messageError !== null ? <FieldError message={messageError} /> : null}
-                <Button
-                  label="Message Seller"
-                  onPress={onMessageSeller}
-                  isPending={isSendingMessage}
-                  pressedColor={BRAND_SELECTED}
-                />
-              </View>
-            ) : null}
-          </>
-        ) : null}
-      </BottomSheetScrollView>
-    </BottomSheet>
-  );
-}
-
-/*
-* Def: DismissibleBackdrop
-* Desc: `BottomSheetBackdrop`'s own tap detection runs through
-* react-native-gesture-handler's `GestureDetector`, whose web support for
-* that path doesn't fire -- so `pressBehavior="close"` alone never dismissed
-* on web. This keeps the library's backdrop only for its opacity animation
-* (`pressBehavior="none"`) and detects the tap itself with a plain
-* `Pressable`, which works the same on every platform. Declared at module
-* scope, not nested in `ListingDetailSheet`, and closing over nothing from
-* it -- `close()` comes from the sheet's own `useBottomSheet()` context, the
-* same source the library's default backdrop reads it from. A nested
-* declaration would get a new identity every time `ListingDetailSheet`
-* re-renders, remounting this component (and resetting `isTappable`, and
-* interrupting the animation) mid-dismiss.
-* Return: the tappable, animated backdrop.
-*/
-function DismissibleBackdrop({ animatedIndex, animatedPosition }: BottomSheetBackdropProps) {
-  const { close } = useBottomSheet();
-  const [isTappable, setIsTappable] = useState(false);
-
-  useAnimatedReaction(
-    () => animatedIndex.value > -1,
-    (shouldAllow, previous) => {
-      if (shouldAllow === previous) return;
-      runOnJS(setIsTappable)(shouldAllow);
-    },
-  );
-
-  return (
-    <Pressable
-      style={StyleSheet.absoluteFill}
-      pointerEvents={isTappable ? "auto" : "none"}
-      onPress={isTappable ? () => close() : undefined}
-      accessibilityRole="button"
-      accessibilityLabel="Dismiss"
-    >
-      <BottomSheetBackdrop
-        animatedIndex={animatedIndex}
-        animatedPosition={animatedPosition}
-        appearsOnIndex={0}
-        disappearsOnIndex={-1}
-        opacity={0.4}
-        pressBehavior="none"
-        // The wrapping Pressable above already carries the "Dismiss" button
-        // role and label. This library view defaults its own role to
-        // "button" too -- react-native-web renders that as a literal
-        // <button> regardless of `accessible`, so left at the default this
-        // nests a second <button> inside the first and breaks hydration,
-        // the same way SaveButton nested in ListingCard once did. "none"
-        // has no forced tag, so the wrapper stays correctly nested either way.
-        accessibilityRole="none"
-      />
-    </Pressable>
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
   );
 }
 
@@ -295,11 +238,19 @@ function ErrorState({ message }: { message: string }) {
 }
 
 const styles = StyleSheet.create({
-  sheetBackground: {
-    backgroundColor: SURFACE_CARD,
+  overlay: {
+    flex: 1,
+    justifyContent: "center",
+    // Not "center": that sizes the card to its own content width instead of
+    // stretching it, which is what lets marginHorizontal below actually
+    // shrink it from the full width rather than being added on top of it.
   },
-  handleIndicator: {
-    backgroundColor: SURFACE_SUNKEN,
+  card: {
+    marginHorizontal: 20,
+    maxHeight: "80%",
+    borderRadius: 20,
+    overflow: "hidden",
+    backgroundColor: SURFACE_CARD,
   },
   content: {
     backgroundColor: SURFACE_PAGE,
