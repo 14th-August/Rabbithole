@@ -1,7 +1,8 @@
-/**
- * The pill button.
- * Returns: a `Pressable` pill — filled for `primary`, text-only for `ghost`.
- */
+/*
+ * Date: 2026-10-27
+ * Button: the pill button, filled for `primary` and text-only for `ghost`.
+ * Used by every screen with a submit or a secondary action.
+*/
 
 import {
   ActivityIndicator,
@@ -37,8 +38,18 @@ export interface ButtonProps {
   disabled?: boolean;
   accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
+  /** Primary only. Replaces the fill while held -- opt-in, so every other
+   *  primary button keeps its current press-has-no-fill-change behaviour
+   *  unless it asks for this too. */
+  pressedColor?: string;
 }
 
+/*
+* Def: Button
+* Desc: The pill, filled for `primary` and text-only for `ghost`. Dims or
+* recolours while pending, and refuses a second press mid-flight.
+* Return: the pressable pill.
+*/
 export function Button({
   label,
   onPress,
@@ -47,8 +58,9 @@ export function Button({
   disabled = false,
   accessibilityLabel,
   style,
+  pressedColor,
 }: ButtonProps) {
-  // A press mid-flight would fire the same action twice, so pending blocks just
+  // A press mid-flight would fire the same action twice.
   const isInert = disabled || isPending;
   const isPrimary = variant === "primary";
 
@@ -62,11 +74,14 @@ export function Button({
       // "unavailable", which is misleading for a button that is working.
       accessibilityState={{ disabled: isInert, busy: isPending }}
       hitSlop={isPrimary ? undefined : HIT_SLOP}
-      style={[
+      style={({ pressed }) => [
         styles.button,
         isPrimary ? styles.primary : styles.ghost,
         // The filled pill dims whole; a text-only button recolours instead,
         isPrimary && isInert ? styles.dimmed : null,
+        isPrimary && pressed && !isInert && pressedColor
+          ? { backgroundColor: pressedColor }
+          : null,
         style,
       ]}
     >

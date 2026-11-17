@@ -149,6 +149,18 @@ export function formatDayDivider(iso: string, now: Date = new Date()): string {
 }
 
 /*
+* Def: formatPaymentMethods
+* Desc: Renders a listing's accepted payment methods. A CHECK constraint
+* already guarantees at least one of the two is true, so there is no
+* "neither" case to handle.
+* Return: "Cash", "E-transfer", or "Cash or e-transfer".
+*/
+export function formatPaymentMethods(acceptsCash: boolean, acceptsEtransfer: boolean): string {
+  if (acceptsCash && acceptsEtransfer) return "Cash or e-transfer";
+  return acceptsCash ? "Cash" : "E-transfer";
+}
+
+/*
 * Def: formatClockTime
 * Desc: Renders a timestamp as a time of day -- "2:14 PM". For a thread
 * divider inserted on a same-day gap too short to need a date.

@@ -13,6 +13,7 @@ import { ChipPicker, ChipToggles, type ChipOption } from "@/components/Chips";
 import { Field } from "@/components/Field";
 import { FieldError } from "@/components/FieldError";
 import { PhotoPicker } from "@/components/PhotoPicker";
+import { ScreenHeader } from "@/components/ScreenHeader";
 import { Select, type SelectOption } from "@/components/Select";
 import { TagInput } from "@/components/TagInput";
 import { useAsync, type AsyncResult } from "@/lib/hooks";
@@ -29,11 +30,8 @@ import {
 import { useSession } from "@/lib/verification";
 import type { Campus, Category, ListingCondition, PaymentMethod } from "@/types";
 
-/** Page background. Also the pinned header, so content does not show through it. */
+/** Page background. */
 const SURFACE_PAGE = "#F7F8FA";
-
-/** Primary text. The screen title. */
-const TEXT_PRIMARY = "#12161D";
 
 /** Tertiary text. The label above each control, and the currency symbol. */
 const TEXT_TERTIARY = "#6B7688";
@@ -224,15 +222,7 @@ export default function Create() {
 
   return (
     <View style={styles.screen}>
-      {/* Pinned, not scrolled. Sits on the line the tab layout floats the
-          profile control on, so the two read as one header row. */}
-      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        {/* A 44pt row, the same box the profile control occupies, so the title
-            and the glyph share a centre line instead of being nudged into it. */}
-        <View style={styles.titleRow}>
-          <Text style={styles.title}>Upload Listing</Text>
-        </View>
-      </View>
+      <ScreenHeader title="Upload Listing" />
 
       <ScrollView
         contentContainerStyle={[
@@ -398,33 +388,6 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: SURFACE_PAGE,
-  },
-  header: {
-    paddingHorizontal: 24,
-    // Separates the header row from the form rather than letting the first
-    // control crowd the title and the account glyph beside it. With the photo
-    // block's own 16 below this, the title clears the form by 40.
-    paddingBottom: 16,
-    // Opaque: the form scrolls underneath this.
-    backgroundColor: SURFACE_PAGE,
-  },
-  titleRow: {
-    // The profile control's height in (tabs)/_layout.tsx, so the title and the
-    // glyphs share a centre line.
-    height: 44,
-    justifyContent: "center",
-    // Clears the two glyphs floating over every screen. For N flush 44pt
-    // controls starting at right: 16, with this header's paddingHorizontal: 24
-    // and 8 of clearance: 16 + 44N - 24 + 8, which is just 44N because
-    // 16 + 8 = 24. Two controls, so 88.
-    paddingRight: 88,
-  },
-  title: {
-    fontSize: 24,
-    lineHeight: 30,
-    fontWeight: "700",
-    letterSpacing: -0.3,
-    color: TEXT_PRIMARY,
   },
   content: {
     paddingTop: 8,

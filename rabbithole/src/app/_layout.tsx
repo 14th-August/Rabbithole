@@ -6,6 +6,7 @@
 
 import { Stack } from "expo-router";
 import { StyleSheet } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { BootScreen } from "@/components/BootScreen";
 import { WelcomeOverlay } from "@/components/WelcomeOverlay";
@@ -16,13 +17,19 @@ import { SessionProvider, useSession } from "@/lib/verification";
 * Desc: Mounts session state once for the whole app. Nothing else in src/app
 * may navigate on sign-in or sign-out -- changing the session flips the guards
 * below and the router swaps groups itself, so a manual router.replace races it.
-* Return: the session provider wrapping the root navigator.
+* GestureHandlerRootView wraps everything -- gesture-handler v2+ requires it
+* somewhere near the root, and a flex: 1 style is not optional: without it
+* the view collapses to content size and gestures silently stop working
+* outside that box.
+* Return: the gesture root wrapping the session provider wrapping the root navigator.
 */
 export default function RootLayout() {
   return (
-    <SessionProvider>
-      <RootNavigator />
-    </SessionProvider>
+    <GestureHandlerRootView style={styles.gestureRoot}>
+      <SessionProvider>
+        <RootNavigator />
+      </SessionProvider>
+    </GestureHandlerRootView>
   );
 }
 
@@ -67,6 +74,7 @@ function RootNavigator() {
         <Stack.Protected guard={isSignedIn} redirectTo="/sign-in">
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="profile" />
+          <Stack.Screen name="conversation/[id]" />
         </Stack.Protected>
       </Stack>
 
@@ -78,6 +86,9 @@ function RootNavigator() {
 }
 
 const styles = StyleSheet.create({
+  gestureRoot: {
+    flex: 1,
+  },
   content: {
     backgroundColor: "#F7F8FA",
   },

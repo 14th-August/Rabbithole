@@ -1,15 +1,19 @@
 /*
- * Date: 2026-10-30
+ * Date: 2026-11-16
  * The signed-in app's tab bar, plus the bell and profile glyphs floating over it.
- * Arranges every screen in src/app/(tabs).
+ * Arranges every screen in src/app/(tabs), and provides BottomSheetModalProvider
+ * to every screen in it -- Discover's listing detail sheet now, Saved's later.
 */
 
+import { BottomSheetModalProvider } from "@gorhom/bottom-sheet";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
 // `expo-router` directly is the deprecated path in SDK 57.
 import { Tabs } from "expo-router/js-tabs";
 import { Alert, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { SavesProvider } from "@/lib/saves";
 
 /** Brand blue. The plus at rest, and the same value as the app icon and splash. */
 const BRAND = "#0165F2";
@@ -69,101 +73,113 @@ export default function TabLayout() {
   const insets = useSafeAreaInsets();
 
   return (
-    <View style={styles.screen}>
-      <Tabs
-        screenOptions={{
-          headerShown: false,
-          tabBarActiveTintColor: styles.tabIconSelected.color,
-          tabBarInactiveTintColor: styles.tabIcon.color,
-          // An explicit colour in here beats the active tint, keeping labels black.
-          tabBarLabelStyle: styles.tabLabel,
-          tabBarItemStyle: styles.tabBarItem,
-          // Inline: a runtime inset, which a StyleSheet cannot hold.
-          tabBarStyle: [styles.tabBar, { marginBottom: insets.bottom + 8 }],
-        }}
-      >
-        {/* React Navigation calls tabBarIcon with { color, focused, size }.
-            `color` is already resolved to the active or inactive tint set
-            above, and `focused` is the boolean this swaps outline for filled
-            on, so selection is never carried by colour alone. */}
-        <Tabs.Screen
-          name="index"
-          options={{
-            title: "Discover",
-            // A storefront, not a grid: the shop, not the layout.
-            tabBarIcon: ({ color, focused }) => (
-              <Ionicons
-                name={focused ? "storefront" : "storefront-outline"}
-                size={ICON_SIZE}
-                color={iconColor(color)}
-              />
-            ),
-          }}
-        />
+    /* Scoped here, not the root: every screen that presents a bottom sheet
+       (Discover's listing detail now, Saved's own copy later) lives inside
+       this tab group -- the auth screens and the standalone profile/
+       conversation routes never need it. */
+    <BottomSheetModalProvider>
+      {/* Spans exactly the tabs that render a heart. Discover and Saved both
+          stay mounted -- an unfocused tab is hidden, not unmounted -- so the
+          save state has to live above them or each screen keeps a private
+          copy that the other never sees. */}
+      <SavesProvider>
+        <View style={styles.screen}>
+          <Tabs
+            screenOptions={{
+              headerShown: false,
+              tabBarActiveTintColor: styles.tabIconSelected.color,
+              tabBarInactiveTintColor: styles.tabIcon.color,
+              // An explicit colour in here beats the active tint, keeping labels black.
+              tabBarLabelStyle: styles.tabLabel,
+              tabBarItemStyle: styles.tabBarItem,
+              // Inline: a runtime inset, which a StyleSheet cannot hold.
+              tabBarStyle: [styles.tabBar, { marginBottom: insets.bottom + 8 }],
+            }}
+          >
+            {/* React Navigation calls tabBarIcon with { color, focused, size }.
+                `color` is already resolved to the active or inactive tint set
+                above, and `focused` is the boolean this swaps outline for filled
+                on, so selection is never carried by colour alone. */}
+            <Tabs.Screen
+              name="index"
+              options={{
+                title: "Discover",
+                // A storefront, not a grid: the shop, not the layout.
+                tabBarIcon: ({ color, focused }) => (
+                  <Ionicons
+                    name={focused ? "storefront" : "storefront-outline"}
+                    size={ICON_SIZE}
+                    color={iconColor(color)}
+                  />
+                ),
+              }}
+            />
 
-        <Tabs.Screen
-          name="messages"
-          options={{
-            title: "Messages",
-            tabBarIcon: ({ color, focused }) => (
-              <Ionicons
-                name={focused ? "chatbubble-ellipses" : "chatbubble-ellipses-outline"}
-                size={ICON_SIZE}
-                color={iconColor(color)}
-              />
-            ),
-          }}
-        />
+            <Tabs.Screen
+              name="messages"
+              options={{
+                title: "Messages",
+                tabBarIcon: ({ color, focused }) => (
+                  <Ionicons
+                    name={focused ? "chatbubble-ellipses" : "chatbubble-ellipses-outline"}
+                    size={ICON_SIZE}
+                    color={iconColor(color)}
+                  />
+                ),
+              }}
+            />
 
-        <Tabs.Screen
-          name="create"
-          options={{
-            // Empty, not absent — a caption would crowd the two labels beside it.
-            title: "",
-            // The only name a screen reader has for this tab.
-            tabBarAccessibilityLabel: "Post a listing",
-            // Skips the centring nudge; this one is meant to ride high.
-            tabBarItemStyle: styles.tabBarItemRaised,
-            // Takes `focused`, not `color`. The circle is its own fill rather
-            // than a tinted glyph, so selection darkens the button itself.
-            tabBarIcon: ({ focused }) => (
-              <View style={[styles.plus, focused ? styles.plusFocused : null]}>
-                <Ionicons name="add" size={24} color={styles.plusGlyph.color} />
-              </View>
-            ),
-          }}
-        />
+            <Tabs.Screen
+              name="create"
+              options={{
+                // Empty, not absent — a caption would crowd the two labels beside it.
+                title: "",
+                // The only name a screen reader has for this tab.
+                tabBarAccessibilityLabel: "Post a listing",
+                // Skips the centring nudge; this one is meant to ride high.
+                tabBarItemStyle: styles.tabBarItemRaised,
+                // Takes `focused`, not `color`. The circle is its own fill rather
+                // than a tinted glyph, so selection darkens the button itself.
+                tabBarIcon: ({ focused }) => (
+                  <View style={[styles.plus, focused ? styles.plusFocused : null]}>
+                    <Ionicons name="add" size={24} color={styles.plusGlyph.color} />
+                  </View>
+                ),
+              }}
+            />
 
-        <Tabs.Screen
-          name="saved"
-          options={{
-            title: "Saved",
-            tabBarIcon: ({ color, focused }) => (
-              <Ionicons name={focused ? "heart" : "heart-outline"} size={ICON_SIZE} color={iconColor(color)} />
-            ),
-          }}
-        />
+            <Tabs.Screen
+              name="saved"
+              options={{
+                title: "Saved",
+                tabBarIcon: ({ color, focused }) => (
+                  <Ionicons name={focused ? "heart" : "heart-outline"} size={ICON_SIZE} color={iconColor(color)} />
+                ),
+              }}
+            />
 
-        <Tabs.Screen
-          name="uploads"
-          options={{
-            title: "Uploads",
-            // A price tag, not an upload arrow: the listing, not the act.
-            tabBarIcon: ({ color, focused }) => (
-              <Ionicons
-                name={focused ? "pricetag" : "pricetag-outline"}
-                size={ICON_SIZE}
-                color={iconColor(color)}
-              />
-            ),
-          }}
-        />
-      </Tabs>
+            <Tabs.Screen
+              name="uploads"
+              options={{
+                title: "Uploads",
+                // A price tag, not an upload arrow: the listing, not the act.
+                tabBarIcon: ({ color, focused }) => (
+                  <Ionicons
+                    name={focused ? "pricetag" : "pricetag-outline"}
+                    size={ICON_SIZE}
+                    color={iconColor(color)}
+                  />
+                ),
+              }}
+            />
+          </Tabs>
 
-      {/* Outside `Tabs`, which renders only its screens — a child here vanishes. */}
-      <NotificationsButton />
-      <ProfileButton />
-    </View>
+          {/* Outside `Tabs`, which renders only its screens — a child here vanishes. */}
+          <NotificationsButton />
+          <ProfileButton />
+        </View>
+      </SavesProvider>
+    </BottomSheetModalProvider>
   );
 }
 

@@ -1,36 +1,19 @@
-/**
- * Listing types — the thing being sold, and the shapes the UI reads it in.
- *
- * Listing rows, categories, images, and the two composed view models:
- * `ListingSummary` for the feed, `ListingDetail` for the detail screen. Orders
- * and anything money-related arrive in v2 as their own module so v1 stays
- * legible — see ARCHITECTURE.md.
- *
- * Returns: types only. No behaviour lives in `src/types`.
- */
+/*
+ * Date: 2026-10-18
+ * Listing types: Listing, Category, ListingImage, MeetupSpot, SavedListing,
+ * and the composed ListingSummary (feed) and ListingDetail (detail screen).
+ * Used by Discover, Saved and create.tsx.
+*/
 
 import type { Campus, ProfilePreview } from "./profile";
 
-/**
- * Seller-declared physical condition.
- *
- * A closed union rather than free text so the filter UI, the badge colours and
- * the CHECK constraint all agree. Adding a member produces type errors
- * everywhere it must be handled, which is the point.
- */
+/** Seller-declared physical condition. A closed union, not free text, so the
+ *  filter UI, badge colours and the CHECK constraint all agree. */
 export type ListingCondition = "new" | "like_new" | "good" | "fair" | "poor";
 
-/**
- * Lifecycle of a listing.
- *
- * `reserved` has an automatic writer: accepting an order sets it, cancelling or
- * expiring puts the listing back to `active`. v2's prepay flow reuses the same
- * value, which keeps the Stripe migration additive.
- *
- * `expired` comes from the scheduled sweep 30 days after posting, and is the one
- * terminal-looking state that is not terminal — `renew_listing()` brings it
- * back, and it stays visible to anyone holding the link so its owner can renew.
- */
+/** Lifecycle of a listing. `reserved` has an automatic writer: accepting an
+ *  order sets it, cancelling or expiring puts it back to `active`. `expired`
+ *  is not terminal -- `renew_listing()` brings it back. */
 export type ListingStatus =
   | "draft"
   | "active"
@@ -78,6 +61,13 @@ export interface Category {
   position: number;
 }
 
+/** A row of `tags`. User-minted, free-form within the slug-like CHECK --
+ *  just id and name, mirroring the table exactly. */
+export interface Tag {
+  id: string;
+  name: string;
+}
+
 export interface ListingImage {
   id: string;
   listing_id: string;
@@ -96,10 +86,8 @@ export interface ListingImage {
   height: number | null;
 }
 
-/**
- * A row of `listings` — the write shape a create/edit form produces and the
- * table stores. Screens generally read one of the composed types below.
- */
+/** A row of `listings` -- the write shape a create/edit form produces.
+ *  Screens generally read one of the composed types below instead. */
 export interface Listing {
   id: string;
   seller_id: string;
@@ -168,26 +156,18 @@ export interface Listing {
   sold_at: string | null;
 }
 
-/**
- * A row of `saved_listings` — one user's bookmark of one listing.
- *
- * Keyed by the pair, so saving is idempotent: a second tap is an upsert rather
- * than a duplicate. Screens read `is_saved` off the composed view models below;
- * this exists for the write path.
- */
+/** A row of `saved_listings` -- one user's bookmark, keyed by the pair so
+ *  saving is idempotent. Screens read `is_saved` off the view models below;
+ *  this exists for the write path. */
 export interface SavedListing {
   user_id: string;
   listing_id: string;
   created_at: string;
 }
 
-/**
- * What a feed card needs, and nothing more.
- *
- * A forward declaration of a Postgres view. Every field beyond the base row is a
- * join or aggregate the feed query pays for, so this type doubles as the cost
- * sheet for Discover: if it grows, the feed gets more expensive, on purpose.
- */
+/** What a feed card needs, and nothing more -- a forward declaration of a
+ *  Postgres view. Every field beyond the base row is a join or aggregate the
+ *  feed query pays for, so this doubles as Discover's cost sheet. */
 export interface ListingSummary extends Omit<Listing, "default_meetup_spot_id"> {
   seller: ProfilePreview;
 
@@ -208,11 +188,28 @@ export interface ListingSummary extends Omit<Listing, "default_meetup_spot_id"> 
   is_saved: boolean;
 }
 
-/** Everything the listing detail screen renders. */
-export interface ListingDetail extends Listing {
+/** Everything the listing detail overlay renders -- a forward declaration of
+ *  the `listing_detail` view, the same relationship `ListingSummary` has to
+ *  `listing_summaries`. */
+export interface ListingDetail extends Omit<Listing, "default_meetup_spot_id"> {
   seller: ProfilePreview;
   category: Category;
-  /** Ordered by `position` ascending. Empty array for a listing with no photos. */
+
+  /**
+   * The resolved spot, not its id -- `default_meetup_spot_id` is omitted
+   * above for the same reason `ListingSummary` omits it. The full shape,
+   * not `ListingSummary`'s `Pick<id, name>`: the detail overlay shows the
+   * spot's `description` too, which the feed card never does.
+   *
+   * `null` for the many listings with no spot set.
+   */
+  meetup_spot: MeetupSpot | null;
+
+  /** Every photo, ordered by `position` ascending. Empty array for a
+   *  listing with no photos. */
   images: ListingImage[];
+  /** Every tag attached to the listing, ordered by name. Empty array for an
+   *  untagged listing. */
+  tags: Tag[];
   is_saved: boolean;
 }

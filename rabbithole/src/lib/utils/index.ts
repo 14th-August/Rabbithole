@@ -15,6 +15,7 @@ export {
   formatCampus,
   formatDayDivider,
   formatClockTime,
+  formatPaymentMethods,
   type FormattedRating,
 } from "./format";
 

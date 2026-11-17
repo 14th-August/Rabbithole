@@ -13,8 +13,11 @@ block and takes its content through props. A component that imports from
 `src/lib/queries/` is a screen wearing the wrong hat; move the fetch up to the
 route and pass the data down.
 
-Nine live here. `Button`, `Field` and `FieldError` are shared by all three auth
-screens; `Chips`, `Select`, `PhotoPicker` and `TagInput` are the Create form's inputs; and
+Fifteen live here. `Button`, `Field` and `FieldError` are shared by all three auth
+screens; `Chips`, `Select`, `PhotoPicker` and `TagInput` are the Create form's inputs;
+`FilterSheet` is Discover's; `ListingCard`, `FeedSkeleton` and `SaveButton` build the
+grid that Discover and Saved both render; `ScreenHeader` is the pinned top header
+every tab screen wears; `MessageBox` is one conversation row in Messages; and
 `BootScreen` and `WelcomeOverlay` are full-screen states with no URL. `WelcomeOverlay` is the one exception to the no-lib rule — it reads
 `consumeWelcome` itself, because whether a greeting is owed is its own question
 to answer rather than a prop three callers would have to thread.
@@ -39,8 +42,14 @@ to answer rather than a prop three callers would have to thread.
 | `FieldError` | One line of danger-coloured text with an alert icon, announced to screen readers. Used both against a field and, on its own, for form-level failures. |
 | `Chips` | Two row-of-pills controls: `ChipPicker` chooses one, `ChipToggles` chooses any. Share a pill and nothing else. |
 | `Select` | The pill that opens a bottom sheet of options. Owns its loading, empty and disabled states, because a spot list cannot populate until a campus is chosen. Pass `icon` for a 44pt icon trigger instead of the labelled pill. |
+| `FilterSheet` | Discover's funnel button and the two-level sheet behind it: an overview of four rows with their current values, drilling into campus, category, price and recency. Owns the campus list and the sort options; takes the categories as data. |
+| `ListingCard` | One listing in a two-column grid: photo under a condition chip and a save heart, then the title with campus and price beneath. Takes a resolved image URL and a save handler — it never reaches for the client. |
+| `FeedSkeleton` | The grid's loading state, four cards in two rows. Pass `inset={false}` when a list already supplies the grid padding. |
+| `SaveButton` | The heart over a listing photo. A 28pt circle with a `hitSlop` to the 44pt floor, so it clears the tap-target minimum without breaking its height parity with the condition chip. |
 | `PhotoPicker` | The photo well. Camera or library, a cap passed in as a prop, cover badge on the first. Holds nothing — the screen owns the array. |
 | `TagInput` | Free-text tags, normalised on the way in. The only taxonomy a user creates, because `categories` is read-only to clients and `tags` is not. |
+| `ScreenHeader` | The pinned top header every tab screen wears — the title row, clearing the bell and profile glyphs `(tabs)/_layout.tsx` floats over every screen. Takes an optional `children` for controls beneath the title, the way Discover's filter and search sit under it. |
+| `MessageBox` | One conversation row in the Messages inbox — full width, edge to edge, not a bordered card. Avatar, username and last message on the left; the listing title and date on the right. UI only so far — `onPress` is accepted but unused until a thread screen exists. |
 
 ## Closed gap
 
@@ -77,9 +86,26 @@ its second caller exactly where this predicted: the Discover campus filter. That
 is what the `icon` prop is for — a labelled pill beside a search field would eat
 the row, and the sheet below it is unchanged.
 
-**`ListingCard` and `FeedSkeleton` are local to `(tabs)/index.tsx`** for now, per
-the rule at the top. `ListingCard` earns a place here the moment Saved or Uploads
-renders a grid, which is the next feature — expect the move, do not pre-empt it.
+`FilterSheet` is the same exception for the same reason, taken on 2026-11-02. It
+has one caller and will likely only ever have one, but `(tabs)/index.tsx` was
+already past 600 lines and the sheet is another 400 — inline, Discover lands in
+the same over-700 shape Create was split to avoid. It is **not** a `drillDown`
+mode on `Select`, on the `ChipPicker`/`ChipToggles` precedent below: its value is
+three fields with three setters against `Select`'s `T | null` and one
+`onChange`, its overview rows are buttons rather than radios, and choosing
+returns to a parent panel instead of closing. It copies `Select`'s sheet chrome
+rather than sharing it, which is what the no-shared-styles rule asks for.
+
+**`ListingCard` and `FeedSkeleton` moved here on 2026-11-03**, when the Saved tab
+became the second grid — which is exactly the trigger the paragraph below
+predicted. `SaveButton` came out of `ListingCard` in the same change, because the
+heart stopped being decoration and started writing. The prediction, kept because
+it was right:
+
+> `ListingCard` and `FeedSkeleton` are local to `(tabs)/index.tsx` for now, per
+> the rule at the top. `ListingCard` earns a place here the moment Saved or
+> Uploads renders a grid, which is the next feature — expect the move, do not
+> pre-empt it.
 
 Two things that fell out of building them:
 
@@ -90,6 +116,34 @@ Two things that fell out of building them:
 - **A chosen chip shows a checkmark, not just a blue fill.** `design-rules.md`
   forbids encoding meaning in colour alone, and the glyph reads the colour back
   from the label's style entry so the two cannot drift apart.
+
+`MessageBox` is the same exception again, taken on 2026-11-09. It has one
+caller (`messages.tsx`, against mock props) and the rule at the top would
+have kept it inline until a second screen needed it — but Messages is where
+the real inbox is being built out feature by feature, and this is the first
+piece of it. It's in the same position `Chips` and `Select` started from:
+expect a second caller once a conversation can actually be opened from a
+listing detail screen, not before.
+
+## `ScreenHeader` landed on 2026-11-09
+
+The pinned header — `paddingTop: insets.top + 8`, a `titleRow` reserving
+`paddingRight: 88` to clear the bell and profile glyphs — was a literal
+copied into `index.tsx`, `saved.tsx` and `create.tsx`, each with its own
+`header`/`titleRow`/`title` StyleSheet entries saying the same thing. Giving
+Messages and Uploads real screens made it five copies of the identical block,
+past the second-use bar this file already applies to everything else, so it
+moved here rather than becoming a sixth and seventh copy.
+
+This is **not** the same call as the "no shared style module" rule in
+`design-rules.md` — that rule is about a repeated *colour literal*, which
+stays cheap to duplicate because it is one line. This was a repeated
+*structural* block (geometry, an inset calculation, and the JSX nesting it
+sits in), where a dimension change — bigger glyphs, a different gutter —
+meant finding and editing five files identically and trusting none were
+missed. `ScreenHeader` is still a component each screen imports and renders,
+not a theme or a context; it does not change what the no-shared-style-module
+rule forbids.
 
 ## `lineHeight` belongs to multiline inputs only
 
