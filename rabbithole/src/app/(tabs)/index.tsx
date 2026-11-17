@@ -25,19 +25,13 @@ import { ListingDetailSheet } from "@/components/ListingDetailSheet";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { SearchField } from "@/components/SearchField";
 import { type SelectOption } from "@/components/Select";
-import { useAsync, usePaged, type AsyncResult } from "@/lib/hooks";
+import { useListingDetailOverlay, usePaged, type AsyncResult } from "@/lib/hooks";
 import { getCategories } from "@/lib/queries/categories";
-import { openConversation } from "@/lib/queries/conversations";
-import {
-  getListingDetail,
-  getListingFeed,
-  getMaxListingPrice,
-  type FeedSort,
-} from "@/lib/queries/listings";
+import { getListingFeed, getMaxListingPrice, type FeedSort } from "@/lib/queries/listings";
 import { BUCKETS, publicUrl } from "@/lib/queries/storage";
 import { supabase } from "@/lib/supabase";
 import { useSession } from "@/lib/verification";
-import type { Category, ListingDetail, ListingSummary } from "@/types";
+import type { Category, ListingSummary } from "@/types";
 
 /** Page background. */
 const SURFACE_PAGE = "#F7F8FA";
@@ -132,11 +126,6 @@ export default function Discover() {
   // The slider's ceiling, in whole dollars. null until the read lands.
   const [priceCeiling, setPriceCeiling] = useState<number | null>(null);
 
-  // null = nothing selected, or dismissed. Drives ListingDetailSheet's own
-  // present()/dismiss().
-  const [selectedListingId, setSelectedListingId] = useState<string | null>(null);
-  const [detail, setDetail] = useState<AsyncResult<ListingDetail> | null>(null);
-
   /* `(tabs)` renders only inside <Stack.Protected guard={isSignedIn}> in
      src/app/_layout.tsx, behind BootScreen while the stored token is read, so
      `session` is already non-null by the time this mounts. viewerId therefore
@@ -144,47 +133,7 @@ export default function Discover() {
   const { session } = useSession();
   const viewerId = session?.user.id ?? null;
 
-  const messageSeller = useAsync(openConversation);
-
-  useEffect(() => {
-    if (selectedListingId === null) {
-      setDetail(null);
-      return;
-    }
-
-    let active = true;
-    setDetail(null);
-
-    getListingDetail(supabase, selectedListingId).then((result) => {
-      if (active) setDetail(result);
-    });
-
-    return () => {
-      active = false;
-    };
-  }, [selectedListingId]);
-
-  /*
-  * Def: handleMessageSeller
-  * Desc: Creates, or reopens, the thread for the selected listing and
-  * navigates to it. Guards on the detail actually having landed -- the
-  * button is hidden while it hasn't, but a stray call before that should
-  * still no-op rather than send undefined ids.
-  * Return: nothing.
-  */
-  function handleMessageSeller() {
-    if (viewerId === null || detail?.data == null) return;
-
-    const listingId = detail.data.id;
-    const sellerId = detail.data.seller.id;
-
-    messageSeller.run(supabase, listingId, viewerId, sellerId).then((conversationId) => {
-      if (conversationId !== null) {
-        setSelectedListingId(null);
-        router.push({ pathname: "/conversation/[id]", params: { id: conversationId } });
-      }
-    });
-  }
+  const overlay = useListingDetailOverlay(viewerId);
 
   useEffect(() => {
     let active = true;
@@ -306,22 +255,23 @@ export default function Discover() {
         bottomInset={insets.bottom + 20}
         onReset={clearAllFilters}
         onPost={() => router.push("/create")}
-        onSelectListing={setSelectedListingId}
+        onSelectListing={overlay.selectListing}
       />
 
       <ListingDetailSheet
-        listingId={selectedListingId}
-        detail={detail?.data ?? null}
-        isLoading={selectedListingId !== null && detail === null}
-        error={detail?.error ?? null}
-        imageUrls={(detail?.data?.images ?? [])
+        key={overlay.sheetResetKey}
+        listingId={overlay.selectedListingId}
+        detail={overlay.detail?.data ?? null}
+        isLoading={overlay.selectedListingId !== null && overlay.detail === null}
+        error={overlay.detail?.error ?? null}
+        imageUrls={(overlay.detail?.data?.images ?? [])
           .map((image) => publicUrl(supabase, BUCKETS.listingImages, image.storage_path))
           .filter((url): url is string => url !== null)}
         viewerId={viewerId}
-        onDismiss={() => setSelectedListingId(null)}
-        onMessageSeller={handleMessageSeller}
-        isSendingMessage={messageSeller.isPending}
-        messageError={messageSeller.error}
+        onDismiss={overlay.dismiss}
+        onMessageSeller={overlay.handleMessageSeller}
+        isSendingMessage={overlay.isSendingMessage}
+        messageError={overlay.messageError}
       />
     </View>
   );

@@ -1,7 +1,7 @@
 /*
- * Date: 2026-11-15
+ * Date: 2026-11-16
  * Barrel for the state hooks: useAsync, usePaged, useSaveToggle,
- * useConversationsFeed, useThread, and their types.
+ * useConversationsFeed, useThread, useListingDetailOverlay, and their types.
  * Used by screens and components; import from "@/lib/hooks", not the files in it.
 */
 
@@ -15,3 +15,5 @@ export { useConversationsFeed } from "./useConversationsFeed";
 export type { ConversationsFeedState } from "./useConversationsFeed";
 export { useThread } from "./useThread";
 export type { ThreadState } from "./useThread";
+export { useListingDetailOverlay } from "./useListingDetailOverlay";
+export type { ListingDetailOverlayState } from "./useListingDetailOverlay";

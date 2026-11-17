@@ -20,8 +20,9 @@ import { Button } from "@/components/Button";
 import { FeedSkeleton } from "@/components/FeedSkeleton";
 import { FieldError } from "@/components/FieldError";
 import { ListingCard } from "@/components/ListingCard";
+import { ListingDetailSheet } from "@/components/ListingDetailSheet";
 import { ScreenHeader } from "@/components/ScreenHeader";
-import { usePaged } from "@/lib/hooks";
+import { useListingDetailOverlay, usePaged } from "@/lib/hooks";
 import { getSavedListings } from "@/lib/queries/saved";
 import { BUCKETS, publicUrl } from "@/lib/queries/storage";
 import { useSaves } from "@/lib/saves";
@@ -77,6 +78,7 @@ export default function Saved() {
      would have to be stable -- and the repo forbids hand-memoising it. */
   const saves = useSaves();
   const isFocused = useIsFocused();
+  const overlay = useListingDetailOverlay(viewerId);
 
   // A ref, not state: nothing renders from it, and setting state in the effect
   // below would cascade a render for bookkeeping no one looks at.
@@ -104,6 +106,23 @@ export default function Saved() {
         cardWidth={cardWidth}
         bottomInset={insets.bottom + 20}
         onBrowse={() => router.push("/")}
+        onSelectListing={overlay.selectListing}
+      />
+
+      <ListingDetailSheet
+        key={overlay.sheetResetKey}
+        listingId={overlay.selectedListingId}
+        detail={overlay.detail?.data ?? null}
+        isLoading={overlay.selectedListingId !== null && overlay.detail === null}
+        error={overlay.detail?.error ?? null}
+        imageUrls={(overlay.detail?.data?.images ?? [])
+          .map((image) => publicUrl(supabase, BUCKETS.listingImages, image.storage_path))
+          .filter((url): url is string => url !== null)}
+        viewerId={viewerId}
+        onDismiss={overlay.dismiss}
+        onMessageSeller={overlay.handleMessageSeller}
+        isSendingMessage={overlay.isSendingMessage}
+        messageError={overlay.messageError}
       />
     </View>
   );
@@ -115,6 +134,7 @@ interface SavedBodyProps {
   cardWidth: number;
   bottomInset: number;
   onBrowse: () => void;
+  onSelectListing: (listingId: string) => void;
 }
 
 /*
@@ -125,7 +145,7 @@ interface SavedBodyProps {
 * RefreshControl with it mid-gesture.
 * Return: whichever state applies.
 */
-function SavedBody({ feed, cardWidth, bottomInset, onBrowse }: SavedBodyProps) {
+function SavedBody({ feed, cardWidth, bottomInset, onBrowse, onSelectListing }: SavedBodyProps) {
   if (feed.isLoading) return <FeedSkeleton cardWidth={cardWidth} />;
 
   // A refresh that started from an empty list has nothing worth keeping
@@ -188,11 +208,7 @@ function SavedBody({ feed, cardWidth, bottomInset, onBrowse }: SavedBodyProps) {
           // Always: this list spans every campus, so the line is never the
           // redundancy it is on a campus-narrowed feed.
           showCampus
-          // No detail overlay here yet -- Discover's ListingDetailSheet is
-          // the first instance, and AGENTS.md's own roadmap already names
-          // Saved as where this goes next. A no-op, not a dead tap: nothing
-          // to open yet, not a forgotten wire-up.
-          onPress={() => {}}
+          onPress={() => onSelectListing(item.id)}
         />
       )}
       ListEmptyComponent={

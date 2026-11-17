@@ -13,6 +13,7 @@ import { Tabs } from "expo-router/js-tabs";
 import { Alert, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { OverlayProvider, useOverlay } from "@/lib/overlay";
 import { SavesProvider } from "@/lib/saves";
 
 /** Brand blue. The plus at rest, and the same value as the app icon and splash. */
@@ -83,6 +84,9 @@ export default function TabLayout() {
           save state has to live above them or each screen keeps a private
           copy that the other never sees. */}
       <SavesProvider>
+        {/* Same reach as SavesProvider, for the same reason: NotificationsButton
+            and ProfileButton below read this across the same tab-group boundary. */}
+        <OverlayProvider>
         <View style={styles.screen}>
           <Tabs
             screenOptions={{
@@ -178,6 +182,7 @@ export default function TabLayout() {
           <NotificationsButton />
           <ProfileButton />
         </View>
+        </OverlayProvider>
       </SavesProvider>
     </BottomSheetModalProvider>
   );
@@ -197,6 +202,13 @@ function NotificationsButton() {
   // Must match ProfileButton, create.tsx and index.tsx. All four put their top
   // edge on insets.top + 8; if one moves the title stops sharing a centre line.
   const insets = useSafeAreaInsets();
+
+  // This glyph floats outside every screen's own tree, so a screen's bottom
+  // sheet -- nested deep inside Tabs -- can never out-rank it in paint order
+  // no matter its own zIndex. Stepping aside while one is open is the fix,
+  // since the sheet cannot step over it.
+  const { isOpen } = useOverlay();
+  if (isOpen) return null;
 
   return (
     <Pressable
@@ -223,6 +235,10 @@ function ProfileButton() {
   const router = useRouter();
   // Nothing else holds this clear of the notch: the root Stack hides its header.
   const insets = useSafeAreaInsets();
+
+  // Same reason NotificationsButton steps aside -- see its own comment.
+  const { isOpen } = useOverlay();
+  if (isOpen) return null;
 
   return (
     <Pressable
