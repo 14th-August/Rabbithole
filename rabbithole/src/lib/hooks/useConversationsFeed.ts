@@ -5,7 +5,7 @@
  * Used by src/app/(tabs)/messages.tsx.
 */
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { getConversations } from "@/lib/queries/conversations";
 import type { Db } from "@/lib/supabase";
@@ -57,7 +57,9 @@ function byRecency(a: ConversationSummary, b: ConversationSummary): number {
 * triggering a refetch, so the row goes bold as soon as the event arrives
 * instead of waiting on a second round trip. A conversation not already in
 * `items` (outside this pass's scope -- no new-conversation UI exists yet)
-* falls back to a full refetch instead of silently dropping the message.
+* falls back to a full refetch instead of silently dropping the message --
+* deduplicated against itself, so two messages landing microseconds apart
+* for the same new conversation trigger one refetch, not two overlapping ones.
 * Return: a ConversationsFeedState for the inbox to render.
 */
 export function useConversationsFeed(db: Db, viewerId: string | null): ConversationsFeedState {
@@ -69,6 +71,14 @@ export function useConversationsFeed(db: Db, viewerId: string | null): Conversat
   // its value is never read, only used to re-trigger the fetch effect below.
   const [tick, setTick] = useState(0);
 
+  // Guards the fallback below from itself: two messages landing microseconds
+  // apart for the same not-yet-loaded conversation would otherwise bump
+  // `tick` twice and start a second fetch while the first is still in
+  // flight, and the two can resolve into a visibly inconsistent render. One
+  // fetch always returns every current conversation, so a second is
+  // redundant, not just wasteful.
+  const isFetchingNewConversation = useRef(false);
+
   useEffect(() => {
     if (viewerId === null) return;
 
@@ -77,6 +87,8 @@ export function useConversationsFeed(db: Db, viewerId: string | null): Conversat
     setError(null);
 
     getConversations(db, 0).then((result) => {
+      isFetchingNewConversation.current = false;
+
       if (!active) return;
 
       setIsLoading(false);
@@ -117,8 +129,13 @@ export function useConversationsFeed(db: Db, viewerId: string | null): Conversat
 
             // Not in the loaded page -- fall back to a real fetch rather
             // than dropping a conversation the inbox doesn't know about yet.
+            // Skipped if one is already in flight: it will pick up this
+            // message too, since it refetches every conversation, not just one.
             if (index === -1) {
-              setTick((n) => n + 1);
+              if (!isFetchingNewConversation.current) {
+                isFetchingNewConversation.current = true;
+                setTick((n) => n + 1);
+              }
               return previous;
             }
 
