@@ -4,7 +4,6 @@
  * Reads getListingFeed and renders it as a two-column grid of listing cards.
 */
 
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
@@ -19,12 +18,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/Button";
 import { FeedSkeleton } from "@/components/FeedSkeleton";
-import { Field } from "@/components/Field";
 import { FieldError } from "@/components/FieldError";
 import { FilterSheet, type CampusFilter } from "@/components/FilterSheet";
 import { ListingCard } from "@/components/ListingCard";
 import { ListingDetailSheet } from "@/components/ListingDetailSheet";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { SearchField } from "@/components/SearchField";
 import { type SelectOption } from "@/components/Select";
 import { useAsync, usePaged, type AsyncResult } from "@/lib/hooks";
 import { getCategories } from "@/lib/queries/categories";
@@ -51,9 +50,6 @@ const TEXT_SECONDARY = "#4C5566";
 
 /** Tertiary text. The pull-to-refresh spinner. */
 const TEXT_TERTIARY = "#6B7688";
-
-/** Placeholder grey. The inert search glyph. */
-const PLACEHOLDER = "#9AA4B4";
 
 /** Page gutter, doubled, plus the 16pt column gap between two cards. */
 const GRID_INSET = 64;
@@ -119,6 +115,15 @@ export default function Discover() {
 
   // Whole dollars. null is no cap at all; 0 is a real choice meaning free only.
   const [maxPrice, setMaxPrice] = useState<number | null>(null);
+
+  // The debounced, committed query from SearchField. "" is no search at all.
+  const [search, setSearch] = useState("");
+
+  // SearchField owns its own text so keystrokes render with no lag, which
+  // means clearing `search` from out here can't reach the box the normal way
+  // -- there is no prop for it to read a reset from. Changing `key` remounts
+  // it instead, the one external way to reset a component's own local state.
+  const [searchResetKey, setSearchResetKey] = useState(0);
 
   // null while the first read is in flight, so the sheet can tell "loading"
   // from "none". Same shape create.tsx uses for its category Select.
@@ -222,17 +227,23 @@ export default function Discover() {
         // a cap of 0 is free-only and must survive the conversion.
         maxPriceCents: maxPrice === null ? undefined : maxPrice * 100,
         excludeSellerId: viewerId ?? undefined,
+        search: search === "" ? undefined : search,
       }),
-    [campus, categoryId, sort, maxPrice, viewerId],
+    [campus, categoryId, sort, maxPrice, viewerId, search],
   );
 
   const isFiltered =
-    campus !== "all" || categoryId !== null || sort !== "newest" || maxPrice !== null;
+    campus !== "all" ||
+    categoryId !== null ||
+    sort !== "newest" ||
+    maxPrice !== null ||
+    search !== "";
 
   /*
   * Def: resetFilters
-  * Desc: Put all four rows back to their defaults at once. Shared by the
-  * sheet's Reset and by the empty state's action, so the two cannot drift.
+  * Desc: Put all four sheet rows back to their defaults at once. The sheet's
+  * own Reset calls this directly -- it visually owns four rows, and
+  * shouldn't silently wipe search text the user is still looking at.
   * Return: nothing.
   */
   function resetFilters() {
@@ -240,6 +251,19 @@ export default function Discover() {
     setCategoryId(null);
     setSort("newest");
     setMaxPrice(null);
+  }
+
+  /*
+  * Def: clearAllFilters
+  * Desc: The empty state's "Clear filters" button is a different promise than
+  * the sheet's Reset: it has to clear everything that could be causing zero
+  * results, search included, or pressing it leaves the page exactly as broken.
+  * Return: nothing.
+  */
+  function clearAllFilters() {
+    resetFilters();
+    setSearch("");
+    setSearchResetKey((key) => key + 1);
   }
 
   // Never flex: 1 on a card. With numColumns={2} an odd item count leaves one
@@ -270,20 +294,7 @@ export default function Discover() {
             onReset={resetFilters}
           />
 
-          {/* Field's style prop lands on its inner pill, not its 100%-wide
-              wrapper, so flexing it has to happen out here. */}
-          <View style={styles.searchSlot}>
-            <Field
-              placeholder="Search listings"
-              leading={
-                <Ionicons name="search" size={18} color={styles.searchGlyph.color} />
-              }
-              // Inert until search is built. `editable` blocks the keyboard;
-              // `accessible` stops a reader offering a field nobody can fill.
-              editable={false}
-              accessible={false}
-            />
-          </View>
+          <SearchField key={searchResetKey} onSearch={setSearch} />
         </View>
       </ScreenHeader>
 
@@ -293,7 +304,7 @@ export default function Discover() {
         isFiltered={isFiltered}
         cardWidth={cardWidth}
         bottomInset={insets.bottom + 20}
-        onReset={resetFilters}
+        onReset={clearAllFilters}
         onPost={() => router.push("/create")}
         onSelectListing={setSelectedListingId}
       />
@@ -455,18 +466,10 @@ const styles = StyleSheet.create({
     gap: 12,
     marginTop: 8,
   },
-  searchSlot: {
-    flex: 1,
-  },
   refreshSpinner: {
     // Read by RefreshControl's `tintColor` and `colors` props. Tertiary, so the
     // spinner sits as far back as the skeleton it hands over to.
     color: TEXT_TERTIARY,
-  },
-  searchGlyph: {
-    // Read by the `Ionicons` `color` prop. Placeholder grey: the glyph and the
-    // invitation beside it are one thing.
-    color: PLACEHOLDER,
   },
   grid: {
     paddingTop: 8,

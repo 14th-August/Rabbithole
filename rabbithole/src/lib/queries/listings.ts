@@ -22,6 +22,15 @@ const LISTING_COLUMNS =
   "accepts_cash, accepts_etransfer, created_at, bumped_at, expires_at, " +
   "updated_at, sold_at";
 
+/** The columns of `listing_summaries` {@link ListingSummary} declares -- not
+ *  `*`, so `search_vector` (now selected by the view so .textSearch() can
+ *  filter on it) stays a filter and never a selected byte. */
+const LISTING_SUMMARY_COLUMNS =
+  "id, seller_id, category_id, title, description, price_cents, condition, " +
+  "status, campus, pickup_hint, is_negotiable, accepts_cash, accepts_etransfer, " +
+  "bumped_at, expires_at, created_at, updated_at, sold_at, seller, " +
+  "meetup_spot, primary_image, image_count, is_saved";
+
 /** Listings per page: two columns of ten. getListingFeed asks for one more
  *  row than this to learn whether a next page exists. */
 export const FEED_PAGE_SIZE = 20;
@@ -76,6 +85,11 @@ export interface ListingFeedOptions {
 
   /** How to order the page. Defaults to `newest`. */
   sort?: FeedSort;
+
+  /** Keyword match against `search_vector` (title weighted over description).
+   *  Trimmed; empty after trimming is treated the same as omitted. Matching
+   *  only -- results still order by `sort`, not by relevance. */
+  search?: string;
 }
 
 /*
@@ -119,7 +133,10 @@ export async function getListingFeed(
   // this asks for FEED_PAGE_SIZE + 1 rows: if the extra one comes back there is
   // another page. An exact count would mean a second scan of the whole campus
   // on every scroll, to render a number nothing displays.
-  const filtered = db.from("listing_summaries").select("*").eq("status", "active");
+  const filtered = db
+    .from("listing_summaries")
+    .select(LISTING_SUMMARY_COLUMNS)
+    .eq("status", "active");
 
   // Narrowing to one campus is the indexed path: listings_feed_idx leads on
   // campus. Unscoped, the planner takes listings_recent_idx, which exists for
@@ -150,11 +167,22 @@ export async function getListingFeed(
       ? categorised
       : categorised.lte("price_cents", options.maxPriceCents);
 
+  // Matching only, no relevance ordering -- PostgREST can't .order() by a
+  // computed rank, and ranking would need an RPC duplicating this view's own
+  // seller/meetup_spot/image SQL. Results still order by `sort` below.
+  const searched =
+    options.search === undefined || options.search.trim() === ""
+      ? capped
+      : capped.textSearch("search_vector", options.search.trim(), {
+          type: "websearch",
+          config: "english",
+        });
+
   const sort = SORTS[options.sort ?? "newest"];
 
   // Applied after the filters because .order/.range return a transform builder,
   // which has no .eq to append to.
-  const { data, error } = await capped
+  const { data, error } = await searched
     .order(sort.column, { ascending: sort.ascending })
     // The tiebreak that makes OFFSET deterministic, not a nicety. price_cents
     // ties constantly -- every free listing is 0 -- and Postgres guarantees no
