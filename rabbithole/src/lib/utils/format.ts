@@ -129,3 +129,34 @@ const CAMPUS_LABELS: Record<Campus, string> = {
 export function formatCampus(campus: Campus): string {
   return CAMPUS_LABELS[campus];
 }
+
+/*
+* Def: formatDayDivider
+* Desc: Renders a message's calendar day relative to now -- "Today",
+* "Yesterday", or a short date past that. For a thread divider inserted when
+* the day changes between two consecutive messages.
+* Return: the formatted string.
+*/
+export function formatDayDivider(iso: string, now: Date = new Date()): string {
+  const date = new Date(iso);
+  const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const daysAgo = Math.round((startOfDay(now) - startOfDay(date)) / DAY);
+
+  if (daysAgo === 0) return "Today";
+  if (daysAgo === 1) return "Yesterday";
+
+  return date.toLocaleDateString("en-CA", { month: "short", day: "numeric" });
+}
+
+/*
+* Def: formatClockTime
+* Desc: Renders a timestamp as a time of day -- "2:14 PM". For a thread
+* divider inserted on a same-day gap too short to need a date.
+* Return: the formatted string.
+*/
+export function formatClockTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString("en-CA", {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}

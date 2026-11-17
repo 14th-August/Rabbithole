@@ -1,22 +1,141 @@
 /*
- * Date: 2026-10-30
- * Messages -- the /messages tab. Placeholder, not built yet.
- * Becomes real once a listing can be opened and its seller contacted.
+ * Date: 2026-11-15
+ * Messages -- the /messages tab. Reads getConversations through
+ * useConversationsFeed and renders real MessageBox rows; tapping one opens
+ * src/app/conversation/[id].tsx.
 */
 
-import { StyleSheet, Text, View } from "react-native";
+import { useIsFocused, useRouter } from "expo-router";
+import { useEffect, useRef } from "react";
+import { FlatList, StyleSheet, Text, View } from "react-native";
+
+import { Button } from "@/components/Button";
+import { FieldError } from "@/components/FieldError";
+import { MessageBox } from "@/components/MessageBox";
+import { ScreenHeader } from "@/components/ScreenHeader";
+import { useConversationsFeed } from "@/lib/hooks";
+import { BUCKETS, publicUrl } from "@/lib/queries/storage";
+import { supabase } from "@/lib/supabase";
+import { useSession } from "@/lib/verification";
+import type { ConversationsFeedState } from "@/lib/hooks";
+
+/** Page background. */
+const SURFACE_PAGE = "#F7F8FA";
+/** Secondary text. The empty state's sentence. */
+const TEXT_SECONDARY = "#4C5566";
 
 /*
 * Def: Messages
-* Desc: The buyer/seller inbox. conversations and messages exist in the schema
-* with no reader, and nothing can start a thread until a listing opens.
-* Return: the placeholder.
+* Desc: The buyer/seller inbox, sorted by last_message_at -- recency, not
+* creation order, since touch_conversation() is what moves a thread to the
+* top on a new message. Refreshes on regaining focus: mark_conversation_read
+* only ever touches `messages`, never `conversations`, so returning from a
+* thread produces no realtime event here to clear the bold/unread treatment.
+* Return: the Messages screen.
 */
 export default function Messages() {
+  const router = useRouter();
+  const { session } = useSession();
+  const viewerId = session?.user.id ?? null;
+
+  const feed = useConversationsFeed(supabase, viewerId);
+
+  const isFocused = useIsFocused();
+  const wasFocused = useRef(isFocused);
+
+  useEffect(() => {
+    const previously = wasFocused.current;
+    wasFocused.current = isFocused;
+    if (isFocused && !previously) feed.refresh();
+    // `feed` is a fresh object each render; listing it would refetch forever
+    // -- the same reasoning saved.tsx gives for its own focus effect.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isFocused]);
+
   return (
     <View style={styles.screen}>
-      <Text style={styles.title}>Messages</Text>
-      <Text style={styles.body}>Conversations with buyers and sellers will appear here.</Text>
+      <ScreenHeader title="Messages" />
+      <MessagesBody
+        feed={feed}
+        viewerId={viewerId}
+        onOpen={(id) => router.push({ pathname: "/conversation/[id]", params: { id } })}
+      />
+    </View>
+  );
+}
+
+/** What {@link MessagesBody} needs to pick a state and render it. */
+interface MessagesBodyProps {
+  feed: ConversationsFeedState;
+  viewerId: string | null;
+  onOpen: (id: string) => void;
+}
+
+/*
+* Def: MessagesBody
+* Desc: Picks one of the states this list owes: loading, error, empty, or the
+* rows. Same branch order Saved uses, for the same reason.
+* Return: whichever state applies.
+*/
+function MessagesBody({ feed, viewerId, onOpen }: MessagesBodyProps) {
+  if (feed.isLoading) return <InboxSkeleton />;
+
+  if (feed.error !== null && feed.items.length === 0) {
+    return (
+      <View style={styles.state}>
+        <FieldError message={feed.error} />
+        <Button label="Try again" onPress={feed.refresh} style={styles.stateAction} />
+      </View>
+    );
+  }
+
+  if (feed.items.length === 0) {
+    return (
+      <View style={styles.state}>
+        <Text style={styles.body}>Conversations with buyers and sellers will appear here.</Text>
+      </View>
+    );
+  }
+
+  return (
+    <FlatList
+      data={feed.items}
+      keyExtractor={(item) => item.id}
+      renderItem={({ item }) => (
+        <MessageBox
+          username={item.other_party.username}
+          avatarUrl={publicUrl(supabase, BUCKETS.avatars, item.other_party.avatar_path)}
+          lastMessage={item.last_message?.body ?? "No messages yet"}
+          itemTitle={item.listing_title}
+          lastMessageAt={item.last_message?.created_at ?? item.created_at}
+          isUnread={item.has_unread}
+          isOwnLastMessage={item.last_message?.sender_id === viewerId}
+          onPress={() => onOpen(item.id)}
+        />
+      )}
+    />
+  );
+}
+
+/*
+* Def: InboxSkeleton
+* Desc: The loading state, shaped like a row of MessageBox rather than a
+* centred spinner -- design-rules.md's loading rule. One label for the whole
+* block, so a screen reader hears a sentence instead of four empty rows.
+* Return: the placeholder rows.
+*/
+function InboxSkeleton() {
+  return (
+    <View accessible accessibilityLabel="Loading conversations" accessibilityState={{ busy: true }}>
+      {[0, 1, 2, 3].map((index) => (
+        <View key={index} style={styles.skeletonRow} accessible={false}>
+          <View style={styles.skeletonAvatar} />
+          <View style={styles.skeletonBody}>
+            <View style={styles.skeletonBar} />
+            <View style={[styles.skeletonBar, styles.skeletonBarShort]} />
+          </View>
+        </View>
+      ))}
     </View>
   );
 }
@@ -24,27 +143,48 @@ export default function Messages() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
+    backgroundColor: SURFACE_PAGE,
+  },
+  state: {
+    flex: 1,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 24,
-    // The app's page background.
-    backgroundColor: "#F7F8FA",
-  },
-  title: {
-    fontSize: 24,
-    lineHeight: 30,
-    fontWeight: "700",
-    letterSpacing: -0.3,
-    // Primary text.
-    color: "#12161D",
   },
   body: {
     textAlign: "center",
     fontSize: 16,
     lineHeight: 22,
     fontWeight: "400",
-    // Secondary text, a step down from the title above it.
-    color: "#4C5566",
-    marginTop: 8,
+    color: TEXT_SECONDARY,
+  },
+  stateAction: {
+    marginTop: 24,
+  },
+  skeletonRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    minHeight: 72,
+    paddingHorizontal: 16,
+    backgroundColor: "#FFFFFF",
+  },
+  skeletonAvatar: {
+    width: 48,
+    height: 48,
+    borderRadius: 999,
+    marginRight: 12,
+    backgroundColor: "#EFF1F5",
+  },
+  skeletonBody: {
+    flex: 1,
+    gap: 6,
+  },
+  skeletonBar: {
+    height: 14,
+    borderRadius: 6,
+    backgroundColor: "#EFF1F5",
+  },
+  skeletonBarShort: {
+    width: "60%",
   },
 });

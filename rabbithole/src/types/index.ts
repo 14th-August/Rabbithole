@@ -1,19 +1,10 @@
-/**
- * Domain types.
- *
- * The hand-written row types here carry the TSDoc explaining what a null means,
- * which generation cannot produce; `./database` holds the generated schema
- * beside them. Regenerate after every migration and diff the two — a difference
- * is either a schema mistake or a UI assumption that was never true.
- *
- * Returns: re-exports only. Import from `@/types`, not the files inside it.
- */
+/*
+ * Date: 2026-11-15
+ * Barrel for domain types: listing.ts, database.ts (generated), profile.ts,
+ * messaging.ts. Used by screens and components; import from "@/types", not
+ * the files in it.
+*/
 
-/**
- * Listing types. Nothing imports these yet — the marketplace screens were
- * removed in the scale-down to auth. They are kept deliberately, as the shape
- * to build back toward.
- */
 export type {
   Category,
   Listing,
@@ -25,6 +16,7 @@ export type {
   MeetupSpot,
   PaymentMethod,
   SavedListing,
+  Tag,
 } from "./listing";
 
 export type {
@@ -43,3 +35,10 @@ export type {
   ProfilePreview,
   PublicProfile,
 } from "./profile";
+
+export type {
+  Conversation,
+  ConversationSummary,
+  Message,
+  MessagePreview,
+} from "./messaging";

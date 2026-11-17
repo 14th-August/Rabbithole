@@ -1,0 +1,180 @@
+/*
+ * Date: 2026-11-15
+ * useThread: one conversation's messages, its realtime subscription, and
+ * sending.
+ * Used by src/app/conversation/[id].tsx.
+*/
+
+import { useEffect, useState } from "react";
+
+import { getMessages, sendMessage } from "@/lib/queries/messages";
+import type { Db } from "@/lib/supabase";
+import type { Message } from "@/types";
+
+/*
+* Def: What useThread hands back to the thread screen.
+* Desc: the messages and fetch state, plus send() and its own pending flag --
+* kept in this hook rather than split into a second one, because sending and
+* the message list share one piece of state (see send's own doc on the
+* optimistic bubble) and splitting them would move ownership of that array
+* out of the hook layer.
+* Return: n/a, a type.
+*/
+export interface ThreadState {
+  messages: Message[];
+  isLoading: boolean;
+  error: string | null;
+
+  send: (body: string) => void;
+  isSending: boolean;
+  sendError: string | null;
+  clearSendError: () => void;
+}
+
+/*
+* Def: useThread
+* Desc: Fetches a conversation's messages, subscribes to INSERT (a new
+* message) and UPDATE (read_at flipping via mark_conversation_read, which
+* drives "Seen") on that conversation_id, and owns send(). A sent message
+* appears immediately under a temp id; once the write resolves it is
+* replaced by the server row by id, and the realtime INSERT echo of that same
+* row is deduped by id against what is already in state, so the optimistic
+* bubble and the echo never double up.
+* Return: a ThreadState for the thread screen to render.
+*/
+export function useThread(
+  db: Db,
+  conversationId: string,
+  viewerId: string | null,
+  /** The other party -- needed only to type the optimistic bubble's
+   *  `recipient_id` honestly; the server trigger computes the real value.
+   *  `send()` waits for this, same as it already waits for `viewerId`. */
+  recipientId: string | null,
+): ThreadState {
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const [isSending, setIsSending] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    setIsLoading(true);
+    setError(null);
+
+    getMessages(db, conversationId).then((result) => {
+      if (!active) return;
+
+      setIsLoading(false);
+
+      if (result.error !== null) {
+        setError(result.error);
+        return;
+      }
+
+      setMessages(result.data ?? []);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [db, conversationId]);
+
+  useEffect(() => {
+    const channel = db
+      .channel(`messages:${conversationId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "messages",
+          filter: `conversation_id=eq.${conversationId}`,
+        },
+        (payload) => {
+          const incoming = payload.new as Message;
+
+          // Dedupes the realtime echo of a message this session just sent --
+          // send() already placed the server row in state by the time this
+          // fires.
+          setMessages((previous) =>
+            previous.some((m) => m.id === incoming.id) ? previous : [...previous, incoming],
+          );
+        },
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "messages",
+          filter: `conversation_id=eq.${conversationId}`,
+        },
+        (payload) => {
+          const updated = payload.new as Message;
+
+          setMessages((previous) => previous.map((m) => (m.id === updated.id ? updated : m)));
+        },
+      )
+      .subscribe();
+
+    return () => {
+      db.removeChannel(channel);
+    };
+  }, [db, conversationId]);
+
+  /*
+  * Def: send
+  * Desc: Appends an optimistic message under a temp id, then writes it. A
+  * failure removes the optimistic bubble rather than marking it failed in
+  * place -- a retry affordance is a reasonable follow-up, not built here.
+  * Return: nothing.
+  */
+  function send(body: string) {
+    const trimmed = body.trim();
+    // Signed out, recipient not loaded yet, nothing to send, or already
+    // sending -- a second tap mid flight would race its own round trip.
+    if (viewerId === null || recipientId === null || trimmed.length === 0 || isSending) return;
+
+    const tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
+    const optimistic: Message = {
+      id: tempId,
+      conversation_id: conversationId,
+      sender_id: viewerId,
+      recipient_id: recipientId,
+      body: trimmed,
+      created_at: new Date().toISOString(),
+      read_at: null,
+    };
+
+    setMessages((previous) => [...previous, optimistic]);
+    setIsSending(true);
+    setSendError(null);
+
+    sendMessage(db, conversationId, viewerId, trimmed).then((result) => {
+      setIsSending(false);
+
+      if (result.error !== null) {
+        setSendError(result.error);
+        setMessages((previous) => previous.filter((m) => m.id !== tempId));
+        return;
+      }
+
+      // result.data is never null when error is null -- AsyncResult just
+      // cannot say so to the compiler. Falling back to the optimistic row
+      // keeps this branch safe without a non-null assertion.
+      setMessages((previous) =>
+        previous.map((m) => (m.id === tempId ? (result.data ?? optimistic) : m)),
+      );
+    });
+  }
+
+  function clearSendError() {
+    setSendError(null);
+  }
+
+  // No useCallback: reactCompiler is enabled and hand-memoising defeats it.
+  return { messages, isLoading, error, send, isSending, sendError, clearSendError };
+}

@@ -1,6 +1,7 @@
 /*
- * Date: 2026-10-30
- * Barrel for the pure helpers: listing validation, and the display formatters.
+ * Date: 2026-11-15
+ * Barrel for the pure helpers: listing validation, the display formatters,
+ * and message grouping.
  * Used by screens and components; import from "@/lib/utils", not the files in it.
 */
 
@@ -12,8 +13,12 @@ export {
   formatRelativeTime,
   formatCondition,
   formatCampus,
+  formatDayDivider,
+  formatClockTime,
   type FormattedRating,
 } from "./format";
+
+export { groupMessages, type MessageGroup } from "./messageGrouping";
 
 export {
   validateListing,

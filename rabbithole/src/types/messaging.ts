@@ -1,0 +1,78 @@
+/*
+ * Date: 2026-11-15
+ * Messaging types: Conversation, Message, MessagePreview, and the composed
+ * ConversationSummary (inbox row). Restores the file deleted in the
+ * 2026-10-18 scale-down, now that conversations/messages have a screen.
+*/
+
+import type { ProfilePreview } from "./profile";
+
+/** A row of `conversations` -- the write shape. Screens read
+ *  {@link ConversationSummary} instead; this exists for the parts that touch
+ *  the table directly (sending, marking read). */
+export interface Conversation {
+  id: string;
+  listing_id: string;
+  buyer_id: string;
+  seller_id: string;
+
+  /** Maintained by the `touch_conversation()` trigger on every new message.
+   *  The inbox's sort key -- not `created_at`, which never moves. */
+  last_message_at: string;
+
+  /** Set by the blocking trigger or order logic, never by a client write.
+   *  Once set, `enforce_message_allowed()` refuses new messages into this
+   *  thread -- history stays readable, the conversation does not. */
+  closed_at: string | null;
+
+  created_at: string;
+}
+
+/** A row of `messages`. */
+export interface Message {
+  id: string;
+  conversation_id: string;
+  sender_id: string;
+
+  /**
+   * Whichever of `conversations.buyer_id`/`seller_id` is NOT `sender_id`.
+   * Set by the `set_message_recipient()` trigger, never by a client write --
+   * it isn't in `sendMessage`'s insert payload. Denormalized purely so the
+   * inbox can subscribe to one Realtime channel filtered on this column
+   * directly, instead of inferring "a message arrived" from the
+   * `conversations.last_message_at` side effect two hops away.
+   */
+  recipient_id: string;
+
+  body: string;
+  created_at: string;
+
+  /**
+   * Null until the recipient opens the thread. Only ever written by the
+   * `mark_conversation_read()` RPC, never a client UPDATE. Meaningful only as
+   * "has the OTHER party read this" -- on a message the viewer sent, it drives
+   * the "Seen" indicator; on a message the viewer received, it is never shown.
+   */
+  read_at: string | null;
+}
+
+/** The last message as embedded in {@link ConversationSummary}. `read_at` is
+ *  deliberately omitted -- the inbox row never needs it, only `has_unread` does. */
+export type MessagePreview = Pick<Message, "id" | "sender_id" | "body" | "created_at">;
+
+/** What the Messages inbox renders -- a forward declaration of the
+ *  `conversation_summaries` view, the same relationship {@link ListingSummary}
+ *  in listing.ts has to `listing_summaries`. */
+export interface ConversationSummary extends Conversation {
+  /** Whichever of buyer/seller the viewer is NOT. */
+  other_party: ProfilePreview;
+
+  listing_title: string;
+
+  /** `null` for a conversation with no messages yet -- a real, seeded case. */
+  last_message: MessagePreview | null;
+
+  /** Whether a message from the OTHER party is unread. Per-viewer, the same
+   *  reason `ListingSummary.is_saved` is -- not a property of the row itself. */
+  has_unread: boolean;
+}
