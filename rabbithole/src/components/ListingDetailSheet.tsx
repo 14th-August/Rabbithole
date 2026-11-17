@@ -110,7 +110,11 @@ export function ListingDetailSheet({
         </BlurView>
 
         <View style={styles.card}>
-          <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer}>
+          <ScrollView
+            style={styles.content}
+            contentContainerStyle={styles.contentContainer}
+            showsVerticalScrollIndicator={false}
+          >
             {isLoading ? <LoadingState /> : null}
 
             {!isLoading && error !== null ? <ErrorState message={error} /> : null}
@@ -256,10 +260,13 @@ const styles = StyleSheet.create({
     backgroundColor: SURFACE_PAGE,
   },
   contentContainer: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
+    // More room from the card's own edges than the sections get from each
+    // other -- the edge is the card's shape, the gap between sections below
+    // is their rhythm, and the two aren't the same knob.
+    paddingHorizontal: 24,
+    paddingTop: 16,
     paddingBottom: 32,
-    gap: 16,
+    gap: 12,
   },
   state: {
     alignItems: "center",
