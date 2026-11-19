@@ -58,6 +58,16 @@ export interface ListingDetailSheetProps {
   onMessageSeller: () => void;
   isSendingMessage: boolean;
   messageError: string | null;
+
+  /** Owner actions -- Uploads passes these; Discover and Saved never do, so
+   *  nothing below renders for either of them. Shown instead of Message
+   *  Seller, the same `isOwnListing` split that already hides it. */
+  onEdit?: () => void;
+  onRenew?: () => void;
+  isRenewing?: boolean;
+  onRemove?: () => void;
+  isRemoving?: boolean;
+  ownerActionError?: string | null;
 }
 
 /*
@@ -83,6 +93,12 @@ export function ListingDetailSheet({
   onMessageSeller,
   isSendingMessage,
   messageError,
+  onEdit,
+  onRenew,
+  isRenewing = false,
+  onRemove,
+  isRemoving = false,
+  ownerActionError = null,
 }: ListingDetailSheetProps) {
   const isOwnListing = viewerId !== null && detail !== null && viewerId === detail.seller.id;
 
@@ -125,6 +141,10 @@ export function ListingDetailSheet({
 
                 <ImageGallery imageUrls={imageUrls} />
 
+                {/* Each column is a locked flex:1 third -- the only way the
+                    middle one lands exactly centered regardless of how wide
+                    its neighbours are, and the only way a long username wraps
+                    onto a second line instead of pushing into them. */}
                 <View style={styles.sellerConditionPriceRow}>
                   <Text style={styles.sellerUsername}>{detail.seller.username}</Text>
                   <Text style={styles.condition}>{formatCondition(detail.condition)}</Text>
@@ -177,7 +197,50 @@ export function ListingDetailSheet({
                       pressedColor={BRAND_SELECTED}
                     />
                   </View>
-                ) : null}
+                ) : (
+                  <View style={styles.messageSellerBlock}>
+                    {ownerActionError !== null ? <FieldError message={ownerActionError} /> : null}
+                    <View style={styles.ownerActionRow}>
+                      {onEdit !== undefined ? (
+                        <Button
+                          label="Edit"
+                          variant="primary"
+                          onPress={onEdit}
+                          style={styles.ownerActionButton}
+                        />
+                      ) : null}
+
+                      {/* Matches renew_listing's own check -- an active listing
+                          renews early, an expired one comes back; anything
+                          else (draft, reserved, sold, removed) has no button. */}
+                      {onRenew !== undefined &&
+                      (detail.status === "active" || detail.status === "expired") ? (
+                        <Button
+                          label="Renew"
+                          variant="primary"
+                          onPress={onRenew}
+                          isPending={isRenewing}
+                          style={styles.ownerActionButton}
+                        />
+                      ) : null}
+
+                      {/* Matches the listing's own edit policy -- a sold or
+                          already-removed listing has nothing left to delist. */}
+                      {onRemove !== undefined &&
+                      (detail.status === "draft" ||
+                        detail.status === "active" ||
+                        detail.status === "reserved") ? (
+                        <Button
+                          label="Remove"
+                          variant="primary"
+                          onPress={onRemove}
+                          isPending={isRemoving}
+                          style={styles.ownerActionButton}
+                        />
+                      ) : null}
+                    </View>
+                  </View>
+                )}
               </>
             ) : null}
           </ScrollView>
@@ -321,17 +384,20 @@ const styles = StyleSheet.create({
   },
   sellerConditionPriceRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "baseline",
+    alignItems: "center",
     gap: 8,
   },
   condition: {
+    flex: 1,
+    textAlign: "center",
     fontSize: 14,
     lineHeight: 19,
     fontWeight: "600",
     color: TEXT_PRIMARY,
   },
   price: {
+    flex: 1,
+    textAlign: "right",
     fontSize: 20,
     lineHeight: 26,
     fontWeight: "700",
@@ -401,6 +467,7 @@ const styles = StyleSheet.create({
     color: TEXT_SECONDARY,
   },
   sellerUsername: {
+    flex: 1,
     fontSize: 15,
     lineHeight: 20,
     fontWeight: "500",
@@ -408,5 +475,15 @@ const styles = StyleSheet.create({
   },
   messageSellerBlock: {
     gap: 4,
+  },
+  ownerActionRow: {
+    flexDirection: "row",
+    gap: 12,
+  },
+  ownerActionButton: {
+    // `primary`'s own width: "100%" sizes to the flex item's own content box,
+    // which three in one row never agree on -- flex's implicit flexBasis: 0%
+    // is what actually wins the three into even thirds.
+    flex: 1,
   },
 });

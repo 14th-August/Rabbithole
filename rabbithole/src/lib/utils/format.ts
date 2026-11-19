@@ -4,7 +4,7 @@
  * Used by the Discover feed cards and its campus filter.
 */
 
-import type { Campus, ListingCondition } from "@/types";
+import type { Campus, ListingCondition, ListingStatus } from "@/types";
 
 /*
 * Def: formatPrice
@@ -109,6 +109,28 @@ const CONDITION_LABELS: Record<ListingCondition, string> = {
 */
 export function formatCondition(condition: ListingCondition): string {
   return CONDITION_LABELS[condition];
+}
+
+/** Labels for ListingStatus. "active" has no badge anywhere this is used --
+ *  it is the expected state, not a thing to call out. */
+const LISTING_STATUS_LABELS: Record<ListingStatus, string> = {
+  draft: "Draft",
+  active: "Active",
+  reserved: "Reserved",
+  sold: "Sold",
+  removed: "Removed",
+  expired: "Expired",
+};
+
+/*
+* Def: formatListingStatus
+* Desc: Renders a listing's lifecycle status as a label, for Uploads' own
+* badge -- Discover and Saved never show a non-active listing, so this has
+* no caller there.
+* Return: the label.
+*/
+export function formatListingStatus(status: ListingStatus): string {
+  return LISTING_STATUS_LABELS[status];
 }
 
 /** Labels for Campus. The enum member is parksville_qualicum; only the label is narrowed. */

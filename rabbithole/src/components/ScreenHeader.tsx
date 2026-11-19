@@ -4,13 +4,21 @@
  * Used by Discover, Saved, Create, Messages and Uploads.
 */
 
+import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+/** Matches conversation/[id].tsx's own back-chevron tap area. */
+const BACK_HIT_SLOP = { top: 8, bottom: 8, left: 8, right: 8 };
 
 /** What {@link ScreenHeader} takes. */
 export interface ScreenHeaderProps {
   title: string;
+
+  /** A chevron-back ahead of the title, wired to this. Omit on every tab
+   *  root -- there is nothing under them to go back to. */
+  onBack?: () => void;
 
   /** Rendered below the title row -- Discover's filter and search controls. */
   children?: ReactNode;
@@ -24,12 +32,24 @@ export interface ScreenHeaderProps {
 * 44pt per flush control, so the title never sits under them.
 * Return: the header, with optional controls beneath the title.
 */
-export function ScreenHeader({ title, children }: ScreenHeaderProps) {
+export function ScreenHeader({ title, onBack, children }: ScreenHeaderProps) {
   const insets = useSafeAreaInsets();
 
   return (
     <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
       <View style={styles.titleRow}>
+        {onBack !== undefined ? (
+          <Pressable
+            onPress={onBack}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+            hitSlop={BACK_HIT_SLOP}
+            style={styles.back}
+          >
+            <Ionicons name="chevron-back" size={24} color={styles.backIcon.color} />
+          </Pressable>
+        ) : null}
+
         <Text style={styles.title}>{title}</Text>
       </View>
 
@@ -45,9 +65,23 @@ const styles = StyleSheet.create({
     backgroundColor: "#F7F8FA",
   },
   titleRow: {
+    flexDirection: "row",
+    alignItems: "center",
     height: 44,
-    justifyContent: "center",
+    gap: 4,
     paddingRight: 88,
+  },
+  back: {
+    width: 44,
+    height: 44,
+    // Flush with the page gutter -- the glyph, not this box, is the edge.
+    marginLeft: -10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  backIcon: {
+    // Primary text.
+    color: "#12161D",
   },
   title: {
     fontSize: 24,

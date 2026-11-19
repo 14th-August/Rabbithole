@@ -65,6 +65,44 @@ const PAYMENT_OPTIONS: readonly ChipOption<PaymentMethod>[] = [
   { value: "etransfer", label: "e-Transfer" },
 ];
 
+/** localStorage key prefix -- one blob per seller, so two accounts on the
+ *  same device never see each other's in-progress listing. */
+const CREATE_DRAFT_PREFIX = "rabbithole:create-draft:";
+
+/** Everything {@link Create} persists locally. Photos are deliberately not
+ *  part of this -- a picked asset's local URI doesn't reliably survive a
+ *  relaunch (iOS purges the picker cache), so there's nothing worth keeping. */
+interface PersistedDraft {
+  title: string;
+  condition: ListingCondition | null;
+  price: string;
+  payments: PaymentMethod[];
+  description: string;
+  campus: Campus | null;
+  pickupHint: string;
+  categoryId: string | null;
+  tags: string[];
+}
+
+/*
+* Def: loadDraft
+* Desc: Reads this seller's persisted draft, if any. Defensive on purpose --
+* this is a local cache nothing else writes, but an older app version could
+* have stored a different shape, and every call site already falls back to
+* today's normal default per field via `??`.
+* Return: the stored partial draft, or null with nothing to restore.
+*/
+function loadDraft(sellerId: string | null): Partial<PersistedDraft> | null {
+  if (sellerId === null) return null;
+
+  try {
+    const raw = localStorage.getItem(`${CREATE_DRAFT_PREFIX}${sellerId}`);
+    return raw === null ? null : (JSON.parse(raw) as Partial<PersistedDraft>);
+  } catch {
+    return null;
+  }
+}
+
 /*
 * Def: toCategoryOptions
 * Desc: Turns category rows into picker options. Children are filtered out on
@@ -92,16 +130,22 @@ export default function Create() {
   const { session, profile } = useSession();
   const insets = useSafeAreaInsets();
 
+  const sellerId = session?.user.id ?? null;
+  const draftKey = sellerId === null ? null : `${CREATE_DRAFT_PREFIX}${sellerId}`;
+  const restored = loadDraft(sellerId);
+
   const [photos, setPhotos] = useState<ImageAsset[]>([]);
-  const [title, setTitle] = useState("");
-  const [condition, setCondition] = useState<ListingCondition | null>(null);
-  const [price, setPrice] = useState("");
-  const [payments, setPayments] = useState<PaymentMethod[]>(["cash"]);
-  const [description, setDescription] = useState("");
-  const [campus, setCampus] = useState<Campus | null>(profile?.campus ?? null);
-  const [pickupHint, setPickupHint] = useState("");
-  const [categoryId, setCategoryId] = useState<string | null>(null);
-  const [tags, setTags] = useState<string[]>([]);
+  const [title, setTitle] = useState(restored?.title ?? "");
+  const [condition, setCondition] = useState<ListingCondition | null>(restored?.condition ?? null);
+  const [price, setPrice] = useState(restored?.price ?? "");
+  const [payments, setPayments] = useState<PaymentMethod[]>(restored?.payments ?? ["cash"]);
+  const [description, setDescription] = useState(restored?.description ?? "");
+  const [campus, setCampus] = useState<Campus | null>(
+    restored?.campus ?? profile?.campus ?? null,
+  );
+  const [pickupHint, setPickupHint] = useState(restored?.pickupHint ?? "");
+  const [categoryId, setCategoryId] = useState<string | null>(restored?.categoryId ?? null);
+  const [tags, setTags] = useState<string[]>(restored?.tags ?? []);
   const [problem, setProblem] = useState<ListingProblem | null>(null);
 
   /* One state covers three cases: null is "still loading", and a settled
@@ -123,6 +167,29 @@ export default function Create() {
     };
   }, []);
 
+  // Debounced, not written on every keystroke -- a SQLite-backed localStorage
+  // write per character would make typing itself feel laggy.
+  useEffect(() => {
+    if (draftKey === null) return;
+
+    const timer = setTimeout(() => {
+      const draft: PersistedDraft = {
+        title,
+        condition,
+        price,
+        payments,
+        description,
+        campus,
+        pickupHint,
+        categoryId,
+        tags,
+      };
+      localStorage.setItem(draftKey, JSON.stringify(draft));
+    }, 500);
+
+    return () => clearTimeout(timer);
+  }, [draftKey, title, condition, price, payments, description, campus, pickupHint, categoryId, tags]);
+
   // `undefined` leaves the field unbounded. It only becomes a number once the
   // price already has two decimals, and goes back to `undefined` the moment one
   // is deleted — so the cap never blocks correcting a price, only extending it.
@@ -135,7 +202,8 @@ export default function Create() {
   * Def: reset
   * Desc: Clears every field after a successful post. Campus is deliberately NOT
   * cleared -- it defaults to the seller's own and almost never changes between
-  * two listings, so re-picking it each time is friction for nothing.
+  * two listings, so re-picking it each time is friction for nothing. Also
+  * drops the persisted draft -- a posted listing has nothing left to resume.
   * Return: nothing; sets state.
   */
   function reset() {
@@ -149,6 +217,8 @@ export default function Create() {
     setCategoryId(null);
     setTags([]);
     setProblem(null);
+
+    if (draftKey !== null) localStorage.removeItem(draftKey);
   }
 
   /*

@@ -1400,6 +1400,7 @@ export type Database = {
         Args: { p_expo_push_token: string; p_platform: string };
         Returns: undefined;
       };
+      remove_listing: { Args: { p_listing_id: string }; Returns: undefined };
       renew_listing: { Args: { p_listing_id: string }; Returns: undefined };
       request_order: {
         Args: {

@@ -13,6 +13,7 @@ export {
   formatRelativeTime,
   formatCondition,
   formatCampus,
+  formatListingStatus,
   formatDayDivider,
   formatClockTime,
   formatPaymentMethods,

@@ -75,6 +75,7 @@ function RootNavigator() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="profile" />
           <Stack.Screen name="conversation/[id]" />
+          <Stack.Screen name="edit/[id]" />
         </Stack.Protected>
       </Stack>
 

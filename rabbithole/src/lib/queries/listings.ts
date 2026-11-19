@@ -6,7 +6,14 @@
 
 import type { Db } from "@/lib/supabase";
 import type { AsyncResult } from "@/lib/hooks";
-import type { Campus, Listing, ListingDetail, ListingSummary, TablesInsert } from "@/types";
+import type {
+  Campus,
+  Listing,
+  ListingCondition,
+  ListingDetail,
+  ListingSummary,
+  TablesInsert,
+} from "@/types";
 
 import { fail, ok, requireRows, toMessage } from "./errors";
 import { viewRow, viewRows } from "./rows";
@@ -228,6 +235,137 @@ export async function getListingDetail(
   if (data === null) return fail("We couldn't find that listing.");
 
   return ok(viewRow<ListingDetail>(data));
+}
+
+/*
+* Def: getMyListings
+* Desc: One page of everything this seller has posted, every status except
+* removed -- listings_seller_idx (seller_id, created_at desc) is built for
+* exactly this, and the owner-sees-own-drafts clause in the listings SELECT
+* policy is what makes a draft visible here at all. Removed is excluded:
+* remove_listing() already deleted its conversations, and Uploads has
+* nothing left to do with a dead listing either. Ordered by created_at,
+* not bumped_at: this is "what have I posted", not a feed to browse.
+* `sellerId` takes `null` so Uploads' usePaged fetcher can pass its own
+* viewer id straight through for the one render before the session settles,
+* the same moment every other screen's "non-null by mount" comment covers --
+* here it is checked rather than assumed, since this query cannot run at all
+* without it.
+* Return: the page, or `[]` with no error when nothing's been posted.
+*/
+export async function getMyListings(
+  db: Db,
+  sellerId: string | null,
+  page = 0,
+): Promise<AsyncResult<ListingFeedPage>> {
+  if (sellerId === null) return ok({ items: [], hasMore: false });
+
+  const from = page * FEED_PAGE_SIZE;
+
+  const { data, error } = await db
+    .from("listing_summaries")
+    .select(LISTING_SUMMARY_COLUMNS)
+    .eq("seller_id", sellerId)
+    // Removed is the one status this list doesn't carry forward -- removing
+    // takes its conversations with it, and Uploads has nothing left to show
+    // for it either.
+    .neq("status", "removed")
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .range(from, from + FEED_PAGE_SIZE);
+
+  if (error) return fail(toMessage(error));
+
+  const rows = viewRows<ListingSummary>(data);
+  const hasMore = rows.length > FEED_PAGE_SIZE;
+
+  return ok({
+    items: hasMore ? rows.slice(0, FEED_PAGE_SIZE) : rows,
+    hasMore,
+  });
+}
+
+/*
+* Def: renewListing
+* Desc: Calls the renew_listing RPC -- built, reviewed, and never called
+* until now. It only accepts an active or expired listing owned by the
+* caller, bumping it and resetting its 30-day clock in one statement.
+* Return: ok(null) on success.
+*/
+export async function renewListing(db: Db, listingId: string): Promise<AsyncResult<null>> {
+  const { error } = await db.rpc("renew_listing", { p_listing_id: listingId });
+
+  if (error) return fail(toMessage(error));
+  return ok(null);
+}
+
+/*
+* Def: removeListing
+* Desc: Calls the remove_listing RPC. conversations has no client UPDATE or
+* DELETE policy -- every buyer's thread about this listing is deleted
+* server-side, in the same transaction as the status change, which a plain
+* client `.update()` could never do on its own.
+* Return: ok(null) once the listing is removed and its conversations gone.
+*/
+export async function removeListing(db: Db, listingId: string): Promise<AsyncResult<null>> {
+  const { error } = await db.rpc("remove_listing", { p_listing_id: listingId });
+
+  if (error) return fail(toMessage(error));
+  return ok(null);
+}
+
+/** What {@link updateListing} may change -- exactly create.tsx's own fields.
+ *  Photos and the meetup spot are not editable here because the create form
+ *  itself has no control for either. */
+export interface ListingEdit {
+  title: string;
+  description: string;
+  price_cents: number;
+  condition: ListingCondition;
+  campus: Campus;
+  pickup_hint: string | null;
+  accepts_cash: boolean;
+  accepts_etransfer: boolean;
+  category_id: string;
+}
+
+/*
+* Def: updateListing
+* Desc: Writes the seller's own edits, then replaces the tag set whole --
+* attachTags only ever adds links, so a tag the seller removed has to be
+* unlinked here first. Tags run after the field update and report their own
+* failure against it rather than rolling it back, the same asymmetry
+* createListing draws between the row and its metadata.
+* Return: the updated row, or a failure naming what went wrong.
+*/
+export async function updateListing(
+  db: Db,
+  listingId: string,
+  edit: ListingEdit,
+  tags: readonly string[] = [],
+): Promise<AsyncResult<Listing>> {
+  const { data, error } = await db
+    .from("listings")
+    .update(edit)
+    .eq("id", listingId)
+    .select(LISTING_COLUMNS);
+
+  if (error) return fail(toMessage(error));
+
+  const updated = requireRows(data as unknown as Listing[], "Your edits didn't save.");
+  if (updated.error !== null) return updated;
+
+  const untagged = await db.from("listing_tags").delete().eq("listing_id", listingId);
+  if (untagged.error) {
+    return fail(`${toMessage(untagged.error)} Your other changes were saved.`);
+  }
+
+  const tagged = await attachTags(db, listingId, tags);
+  if (tagged.error !== null) {
+    return fail(`${tagged.error} Your other changes were saved.`);
+  }
+
+  return updated;
 }
 
 /** How many photos one listing may carry. A product rule, not a schema one --

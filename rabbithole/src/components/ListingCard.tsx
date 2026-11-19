@@ -9,7 +9,7 @@ import { Image } from "expo-image";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { SaveButton } from "@/components/SaveButton";
-import { formatCampus, formatCondition, formatPrice } from "@/lib/utils";
+import { formatCampus, formatCondition, formatListingStatus, formatPrice } from "@/lib/utils";
 import type { ListingSummary } from "@/types";
 
 /** Card white, against the grey page. */
@@ -105,6 +105,14 @@ export function ListingCard({
       </View>
 
       <View style={styles.body}>
+        {/* Only ever present on Uploads -- Discover and Saved both filter to
+            active listings, so "active" itself never needs a badge here. */}
+        {listing.status !== "active" ? (
+          <View style={styles.statusBadge}>
+            <Text style={styles.statusLabel}>{formatListingStatus(listing.status)}</Text>
+          </View>
+        ) : null}
+
         {/* The whole width is the title's. Two lines, then it ellipsizes --
             the seed's 151-character nursing bundle would otherwise run to
             eight and inflate its row, which numColumns sizes to its tallest. */}
@@ -186,6 +194,19 @@ const styles = StyleSheet.create({
   body: {
     padding: 12,
     gap: 4,
+  },
+  statusBadge: {
+    alignSelf: "flex-start",
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
+    backgroundColor: SURFACE_SUNKEN,
+  },
+  statusLabel: {
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: "600",
+    color: TEXT_TERTIARY,
   },
   cardTitle: {
     // Two lines of 22. A one-line and a two-line title then put the meta row
