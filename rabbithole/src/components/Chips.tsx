@@ -1,14 +1,8 @@
-/**
- * Pill chips for a choice that fits on one row.
- *
- * Two controls, not one with a mode: {@link ChipPicker} picks exactly one
- * option, {@link ChipToggles} picks any number. They share a pill and an
- * accessibility shape but nothing else — their value, their callback and their
- * screen-reader role all differ, which is what makes them two components.
- *
- * Returns: a row of pressable pills, wrapping or scrolling. Neither renders a
- * label or an error; the screen owns both, as it does for `Field`.
- */
+/*
+ * Date: 2026-10-30
+ * Chips: ChipPicker (choose one) and ChipToggles (choose any), as a pill row.
+ * Used by create.tsx for Condition and Payment type.
+*/
 
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -65,16 +59,14 @@ export interface ChipPickerProps<T extends string> {
   disabled?: boolean;
 }
 
-/**
- * Pick exactly one. Condition, in the Create form.
- *
- * A row rather than a modal because five options fit, and a modal to choose
- * between five words is a tap and a dismissal spent on nothing.
- *
- * Returns the row. Re-pressing the chosen chip does nothing — deselecting would
- * return the field to `null`, and there is no path back to "unchosen" the user
- * would want.
- */
+/*
+* Def: ChipPicker
+* Desc: Pick exactly one. A row rather than a modal, because five options fit
+* and a modal to choose between five words is a tap spent on nothing.
+* Re-pressing the chosen chip does nothing -- there is no "unchosen" the user
+* would want back.
+* Return: the row, wrapping or scrolling.
+*/
 export function ChipPicker<T extends string>({
   options,
   value,
@@ -130,18 +122,14 @@ export interface ChipTogglesProps<T extends string> {
   disabled?: boolean;
 }
 
-/**
- * Pick any number. Payment Type, in the Create form.
- *
- * Hands back the full next array rather than the toggled member, so the caller
- * never reconstructs state from a delta — the one shape that makes a double tap
- * produce the wrong set.
- *
- * Returns the row. Enforcing a minimum is NOT this component's job:
- * `listings_accepts_a_payment_method` is a CHECK constraint and
- * `validateListing` mirrors it, so a control that silently refused the last
- * untoggle would hide a rule the form is supposed to explain.
- */
+/*
+* Def: ChipToggles
+* Desc: Pick any number. Hands back the full next array rather than the
+* toggled member, so the caller never reconstructs state from a delta.
+* Enforcing a minimum is NOT this component's job -- that CHECK constraint
+* lives in the database, and validateListing mirrors it.
+* Return: the row.
+*/
 export function ChipToggles<T extends string>({
   options,
   values,

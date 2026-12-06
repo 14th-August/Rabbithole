@@ -1,14 +1,8 @@
-/**
- * Who is signed in.
- *
- * Holds the current Supabase session, the matching `profiles` row, and the
- * loading flag while both resolve. Signing in and out belongs to `auth.ts` — the
- * one exception is a session past the five-day policy, which this ends itself
- * because expiring a session is part of owning session state.
- *
- * Returns: `useSession` returns the session state. `SessionProvider` returns the
- * provider element; mount it once in the root layout.
- */
+/*
+ * Date: 2026-10-28
+ * AuthProvider: who is signed in. useSession and SessionProvider.
+ * Used by the root layout, mounted once; signing in and out belongs to auth.ts.
+*/
 
 import type { Session } from "@supabase/supabase-js";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
@@ -57,14 +51,12 @@ interface LoadedProfile {
 
 const SessionContext = createContext<SessionState | undefined>(undefined);
 
-/**
- * Reads the current session from context.
- *
- * Returns the session state.
- *
- * @throws If called outside {@link SessionProvider} — a wiring mistake, not a
- *   runtime condition worth handling at the call site.
- */
+/*
+* Def: useSession
+* Desc: Reads the current session from context. Throws outside a
+* SessionProvider -- a wiring mistake, not a runtime condition to handle.
+* Return: the session state.
+*/
 export function useSession(): SessionState {
   const state = useContext(SessionContext);
 
@@ -75,11 +67,11 @@ export function useSession(): SessionState {
   return state;
 }
 
-/**
- * Provides session state to the tree. Mount once, in the root layout.
- *
- * Returns the provider element wrapping `children`.
- */
+/*
+* Def: SessionProvider
+* Desc: Provides session state to the tree. Mount once, in the root layout.
+* Return: the provider element wrapping `children`.
+*/
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loaded, setLoaded] = useState<LoadedProfile | null>(null);

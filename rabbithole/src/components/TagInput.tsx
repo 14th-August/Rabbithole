@@ -1,13 +1,8 @@
-/**
- * Free-text tags, added one at a time.
- *
- * The only taxonomy a user creates: `categories` is administered and read-only,
- * `tags` has an INSERT policy. Normalises as it accepts, so "BIOL 121" becomes
- * `biol-121` rather than being refused — the CHECK on `tags.name` is strict and
- * what people type is not.
- *
- * Returns: the chips added so far, and a field for the next one.
- */
+/*
+ * Date: 2026-10-30
+ * TagInput: free-text tags, normalised on the way in, added one at a time.
+ * Used by create.tsx, optionally.
+*/
 
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useState } from "react";
@@ -47,16 +42,14 @@ export interface TagInputProps {
   disabled?: boolean;
 }
 
-/**
- * Add up to `max` tags, each normalised on the way in.
- *
- * Refusing is inline and specific: an unusable tag says why rather than
- * disappearing, because the normaliser is forgiving enough that a rejection
- * means something genuinely unrepresentable — an emoji, an accent, a leading
- * hyphen — and "nothing happened" would read as a broken button.
- *
- * Returns the chip row and the field beneath it.
- */
+/*
+* Def: TagInput
+* Desc: Add up to `max` tags, each normalised on the way in. Refusing is
+* inline and specific -- the normaliser is forgiving enough that a rejection
+* means something genuinely unrepresentable, so "nothing happened" would read
+* as a broken button.
+* Return: the chip row and the field beneath it.
+*/
 export function TagInput({ tags, onChange, max = 5, disabled = false }: TagInputProps) {
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);

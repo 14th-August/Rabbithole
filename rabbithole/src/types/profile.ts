@@ -1,45 +1,21 @@
-/**
- * Profile types — a Rabbithole user.
- *
- * The shape of a user's pseudonymous identity and their trust signals. Sessions
- * and the current user belong to `src/lib/verification`. These mirror two
- * Postgres VIEWS, not the `profiles` table: one row carries public signals,
- * owner-only preferences and server-written counters, and since RLS is
- * row-level, column grants do the splitting — so `select *` on the table is
- * denied and the views are the only readable shapes.
- *
- * Returns: types only. No behaviour lives in `src/types`.
- */
+/*
+ * Date: 2026-10-18
+ * Profile types: Campus, AccountStatus, PublicProfile, MyProfile, ProfilePreview.
+ * Mirror two Postgres VIEWS, not the `profiles` table -- column grants split
+ * public signals, owner-only preferences, and server-written counters.
+*/
 
-/**
- * VIU's teaching locations.
- *
- * Here rather than in `listing.ts` because it is a property of a person first,
- * and `listing.ts` already imports from this file.
- *
- * UNVERIFIED against VIU's real campus list; see the enum in
- * `20260918132138_enums_and_tables.sql`.
- */
+/** VIU's teaching locations. Here rather than in `listing.ts` since it is a
+ *  property of a person first. UNVERIFIED against VIU's real campus list. */
 export type Campus = "nanaimo" | "cowichan" | "powell_river" | "parksville_qualicum";
 
-/**
- * Account standing.
- *
- * `deleted` is an anonymised tombstone rather than a removed row — orders and
- * reviews outlive the account, so the profile must survive to be joined against.
- * The UI should mark `suspended`, `banned` and `deleted` counterparties rather
- * than rendering them as ordinary people.
- */
+/** Account standing. `deleted` is an anonymised tombstone, not a removed row
+ *  -- orders and reviews outlive the account. */
 export type AccountStatus = "active" | "suspended" | "banned" | "deleted";
 
-/**
- * A row of `public_profiles` — a user as other students see them.
- *
- * No email and no real name here, nor on the underlying table. VIU addresses are
- * `PreferredName.LastName@my.viu.ca`, so an email column every signed-in user
- * could read would publish the campus directory. `username` is randomly
- * generated at signup for the same reason.
- */
+/** A row of `public_profiles` -- a user as other students see them. No email
+ *  and no real name, since a VIU address every signed-in user could read
+ *  would publish the campus directory. */
 export interface PublicProfile {
   id: string;
   username: string;
@@ -96,14 +72,10 @@ export interface PublicProfile {
   created_at: string;
 }
 
-/**
- * A row of `my_profile` — the signed-in user's own profile.
- *
- * Extends {@link PublicProfile} with the fields column grants withhold from
- * everyone else. Not secrets; simply nobody else's business, which row-level
- * security has no way to express. Only ever the caller's own row — the view's
- * WHERE on `auth.uid()` is the authorization, not a client-supplied filter.
- */
+/** A row of `my_profile` -- the signed-in user's own, extending
+ *  {@link PublicProfile} with the fields column grants withhold from
+ *  everyone else. Only ever the caller's own row, via the view's
+ *  `auth.uid()` WHERE. */
 export interface MyProfile extends PublicProfile {
   /** Whether `last_active_at` is exposed to others. Editable in Settings. */
   show_last_active: boolean;
@@ -121,15 +93,9 @@ export interface MyProfile extends PublicProfile {
   updated_at: string;
 }
 
-/**
- * The slice of a profile needed to render a seller beside a listing — feed
- * cards, listing detail, conversation rows.
- *
- * `Pick` on purpose: a standing, compiler-checked statement of how much profile
- * data the feed costs to join. Widening it is a decision about query cost, and
- * `Pick` makes that visible instead of letting fields drift in one screen at a
- * time.
- */
+/** The slice of a profile needed to render a seller beside a listing. `Pick`
+ *  on purpose: a compiler-checked statement of what the feed costs to join,
+ *  so widening it is a visible decision rather than fields drifting. */
 export type ProfilePreview = Pick<
   PublicProfile,
   "id" | "username" | "avatar_path" | "rating_avg" | "rating_count"

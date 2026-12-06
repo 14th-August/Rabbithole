@@ -13,6 +13,7 @@ import { ChipPicker, ChipToggles, type ChipOption } from "@/components/Chips";
 import { Field } from "@/components/Field";
 import { FieldError } from "@/components/FieldError";
 import { PhotoPicker } from "@/components/PhotoPicker";
+import { ScreenHeader } from "@/components/ScreenHeader";
 import { Select, type SelectOption } from "@/components/Select";
 import { TagInput } from "@/components/TagInput";
 import { useAsync, type AsyncResult } from "@/lib/hooks";
@@ -29,11 +30,8 @@ import {
 import { useSession } from "@/lib/verification";
 import type { Campus, Category, ListingCondition, PaymentMethod } from "@/types";
 
-/** Page background. Also the pinned header, so content does not show through it. */
+/** Page background. */
 const SURFACE_PAGE = "#F7F8FA";
-
-/** Primary text. The screen title. */
-const TEXT_PRIMARY = "#12161D";
 
 /** Tertiary text. The label above each control, and the currency symbol. */
 const TEXT_TERTIARY = "#6B7688";
@@ -67,6 +65,44 @@ const PAYMENT_OPTIONS: readonly ChipOption<PaymentMethod>[] = [
   { value: "etransfer", label: "e-Transfer" },
 ];
 
+/** localStorage key prefix -- one blob per seller, so two accounts on the
+ *  same device never see each other's in-progress listing. */
+const CREATE_DRAFT_PREFIX = "rabbithole:create-draft:";
+
+/** Everything {@link Create} persists locally. Photos are deliberately not
+ *  part of this -- a picked asset's local URI doesn't reliably survive a
+ *  relaunch (iOS purges the picker cache), so there's nothing worth keeping. */
+interface PersistedDraft {
+  title: string;
+  condition: ListingCondition | null;
+  price: string;
+  payments: PaymentMethod[];
+  description: string;
+  campus: Campus | null;
+  pickupHint: string;
+  categoryId: string | null;
+  tags: string[];
+}
+
+/*
+* Def: loadDraft
+* Desc: Reads this seller's persisted draft, if any. Defensive on purpose --
+* this is a local cache nothing else writes, but an older app version could
+* have stored a different shape, and every call site already falls back to
+* today's normal default per field via `??`.
+* Return: the stored partial draft, or null with nothing to restore.
+*/
+function loadDraft(sellerId: string | null): Partial<PersistedDraft> | null {
+  if (sellerId === null) return null;
+
+  try {
+    const raw = localStorage.getItem(`${CREATE_DRAFT_PREFIX}${sellerId}`);
+    return raw === null ? null : (JSON.parse(raw) as Partial<PersistedDraft>);
+  } catch {
+    return null;
+  }
+}
+
 /*
 * Def: toCategoryOptions
 * Desc: Turns category rows into picker options. Children are filtered out on
@@ -94,16 +130,22 @@ export default function Create() {
   const { session, profile } = useSession();
   const insets = useSafeAreaInsets();
 
+  const sellerId = session?.user.id ?? null;
+  const draftKey = sellerId === null ? null : `${CREATE_DRAFT_PREFIX}${sellerId}`;
+  const restored = loadDraft(sellerId);
+
   const [photos, setPhotos] = useState<ImageAsset[]>([]);
-  const [title, setTitle] = useState("");
-  const [condition, setCondition] = useState<ListingCondition | null>(null);
-  const [price, setPrice] = useState("");
-  const [payments, setPayments] = useState<PaymentMethod[]>(["cash"]);
-  const [description, setDescription] = useState("");
-  const [campus, setCampus] = useState<Campus | null>(profile?.campus ?? null);
-  const [pickupHint, setPickupHint] = useState("");
-  const [categoryId, setCategoryId] = useState<string | null>(null);
-  const [tags, setTags] = useState<string[]>([]);
+  const [title, setTitle] = useState(restored?.title ?? "");
+  const [condition, setCondition] = useState<ListingCondition | null>(restored?.condition ?? null);
+  const [price, setPrice] = useState(restored?.price ?? "");
+  const [payments, setPayments] = useState<PaymentMethod[]>(restored?.payments ?? ["cash"]);
+  const [description, setDescription] = useState(restored?.description ?? "");
+  const [campus, setCampus] = useState<Campus | null>(
+    restored?.campus ?? profile?.campus ?? null,
+  );
+  const [pickupHint, setPickupHint] = useState(restored?.pickupHint ?? "");
+  const [categoryId, setCategoryId] = useState<string | null>(restored?.categoryId ?? null);
+  const [tags, setTags] = useState<string[]>(restored?.tags ?? []);
   const [problem, setProblem] = useState<ListingProblem | null>(null);
 
   /* One state covers three cases: null is "still loading", and a settled
@@ -125,6 +167,29 @@ export default function Create() {
     };
   }, []);
 
+  // Debounced, not written on every keystroke -- a SQLite-backed localStorage
+  // write per character would make typing itself feel laggy.
+  useEffect(() => {
+    if (draftKey === null) return;
+
+    const timer = setTimeout(() => {
+      const draft: PersistedDraft = {
+        title,
+        condition,
+        price,
+        payments,
+        description,
+        campus,
+        pickupHint,
+        categoryId,
+        tags,
+      };
+      localStorage.setItem(draftKey, JSON.stringify(draft));
+    }, 500);
+
+    return () => clearTimeout(timer);
+  }, [draftKey, title, condition, price, payments, description, campus, pickupHint, categoryId, tags]);
+
   // `undefined` leaves the field unbounded. It only becomes a number once the
   // price already has two decimals, and goes back to `undefined` the moment one
   // is deleted — so the cap never blocks correcting a price, only extending it.
@@ -137,7 +202,8 @@ export default function Create() {
   * Def: reset
   * Desc: Clears every field after a successful post. Campus is deliberately NOT
   * cleared -- it defaults to the seller's own and almost never changes between
-  * two listings, so re-picking it each time is friction for nothing.
+  * two listings, so re-picking it each time is friction for nothing. Also
+  * drops the persisted draft -- a posted listing has nothing left to resume.
   * Return: nothing; sets state.
   */
   function reset() {
@@ -151,6 +217,8 @@ export default function Create() {
     setCategoryId(null);
     setTags([]);
     setProblem(null);
+
+    if (draftKey !== null) localStorage.removeItem(draftKey);
   }
 
   /*
@@ -224,15 +292,7 @@ export default function Create() {
 
   return (
     <View style={styles.screen}>
-      {/* Pinned, not scrolled. Sits on the line the tab layout floats the
-          profile control on, so the two read as one header row. */}
-      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        {/* A 44pt row, the same box the profile control occupies, so the title
-            and the glyph share a centre line instead of being nudged into it. */}
-        <View style={styles.titleRow}>
-          <Text style={styles.title}>Upload Listing</Text>
-        </View>
-      </View>
+      <ScreenHeader title="Upload Listing" />
 
       <ScrollView
         contentContainerStyle={[
@@ -398,33 +458,6 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: SURFACE_PAGE,
-  },
-  header: {
-    paddingHorizontal: 24,
-    // Separates the header row from the form rather than letting the first
-    // control crowd the title and the account glyph beside it. With the photo
-    // block's own 16 below this, the title clears the form by 40.
-    paddingBottom: 16,
-    // Opaque: the form scrolls underneath this.
-    backgroundColor: SURFACE_PAGE,
-  },
-  titleRow: {
-    // The profile control's height in (tabs)/_layout.tsx, so the title and the
-    // glyphs share a centre line.
-    height: 44,
-    justifyContent: "center",
-    // Clears the two glyphs floating over every screen. For N flush 44pt
-    // controls starting at right: 16, with this header's paddingHorizontal: 24
-    // and 8 of clearance: 16 + 44N - 24 + 8, which is just 44N because
-    // 16 + 8 = 24. Two controls, so 88.
-    paddingRight: 88,
-  },
-  title: {
-    fontSize: 24,
-    lineHeight: 30,
-    fontWeight: "700",
-    letterSpacing: -0.3,
-    color: TEXT_PRIMARY,
   },
   content: {
     paddingTop: 8,

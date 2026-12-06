@@ -135,6 +135,7 @@ const styles = StyleSheet.create({
     height: 44,
   },
   dismissIcon: {
-    color: "#12161D",
+    // Brand, selected -- the same blue as a selected tab, on every back button.
+    color: "#023b8b",
   },
 });

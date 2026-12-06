@@ -1,13 +1,9 @@
-/**
- * The pill that opens a list of options.
- *
- * For a choice too long or too variable for a chip row: campus, meetup spot,
- * category. Wears the `Field` pill so a form reads as one rhythm, and owns its
- * own loading, empty and disabled states — a spot list cannot populate until a
- * campus is chosen, and that wait is this control's to show, not the screen's.
- *
- * Returns: a pressable pill, plus a bottom sheet while it is open.
- */
+/*
+ * Date: 2026-10-30
+ * Select: the pill that opens a bottom sheet of options.
+ * Used by create.tsx for Campus and Category; Discover's campus filter uses
+ * the icon-trigger variant.
+*/
 
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useState, type ComponentProps } from "react";
@@ -103,16 +99,14 @@ export interface SelectProps<T extends string> {
   icon?: ComponentProps<typeof Ionicons>["name"];
 }
 
-/**
- * A single choice, made in a bottom sheet.
- *
- * A sheet rather than an inline list because three of these stack in one form,
- * and eleven categories inline would bury the submit button. Opening is refused
- * while loading, while disabled, and when there is nothing to show — all three
- * are states the pill reports, rather than a tap that does nothing.
- *
- * Returns the pill. The sheet mounts only while open.
- */
+/*
+* Def: Select
+* Desc: A single choice, made in a bottom sheet rather than an inline list --
+* three of these stack in one form, and eleven categories inline would bury
+* the submit button. Opening is refused while loading, disabled, or empty,
+* and the pill reports which.
+* Return: the pill. The sheet mounts only while open.
+*/
 export function Select<T extends string>({
   options,
   value,

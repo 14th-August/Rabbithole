@@ -1,25 +1,13 @@
-/**
- * Runs one async action and tracks whether it is in flight.
- *
- * Holds the `isPending` / `error` bookkeeping every submit button needs, plus
- * the `AsyncResult` contract the whole query layer speaks. Callers decide what
- * the action does and what happens on success; this only reports how it went.
- * Without it each screen retypes the same six lines and they drift.
- *
- * Returns: an {@link AsyncState} — `run`, `isPending`, `error`, `clearError`.
- * `run` resolves to the data on success, `null` on failure.
- */
+/*
+ * Date: 2026-10-27
+ * useAsync: runs one async action and tracks whether it is in flight.
+ * Used by every screen with a submit button.
+*/
 
 import { useState } from "react";
 
-/**
- * The shape every action passed to {@link useAsync} must return.
- *
- * Mirrors what `supabase-js` gives back — `{ data, error }`, never a thrown
- * exception — so wrapping a Supabase call means translating the error, not
- * restructuring the result. `error` is a sentence to show a person, not a code.
- * Exactly one side is ever set; `error === null` means it worked.
- */
+/** Mirrors what `supabase-js` returns -- `{ data, error }`, never a thrown
+ *  exception. Exactly one side is ever set; `error === null` means it worked. */
 export interface AsyncResult<T> {
   data: T | null;
   error: string | null;
@@ -48,21 +36,12 @@ export interface AsyncState<Args extends unknown[], T> {
   clearError: () => void;
 }
 
-/**
- * Wraps an async action in loading and error state.
- *
- * Returns an {@link AsyncState} bound to `action`.
- *
- * @param action Any function returning an {@link AsyncResult}.
- *
- * @example
- * ```ts
- * const submit = useAsync(signInWithEmail);
- *
- * <Button loading={submit.isPending} onPress={() => submit.run(form)} />
- * {submit.error ? <FormError message={submit.error} /> : null}
- * ```
- */
+/*
+* Def: useAsync
+* Desc: Wraps an async action in loading and error state, so each screen does
+* not retype the same bookkeeping and drift.
+* Return: an AsyncState bound to `action`.
+*/
 export function useAsync<Args extends unknown[], T>(
   action: (...args: Args) => Promise<AsyncResult<T>>,
 ): AsyncState<Args, T> {

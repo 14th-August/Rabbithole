@@ -1,15 +1,9 @@
-/**
- * Turning database failures into sentences a person can read.
- *
- * Maps Postgres and PostgREST codes to user-facing copy, wraps results as
- * `AsyncResult`, and guards writes that RLS blocks silently. A raw string here
- * would be `duplicate key value violates unique constraint "saved_listings_pkey"`
- * — useless to a student and a schema leak. Screens decide what to do with the
- * sentence; this only produces it.
- *
- * Returns: `toMessage` returns a sentence. `ok`/`fail` wrap an `AsyncResult`.
- * `requireRows` and `requireWrite` return a failure when nothing was written.
- */
+/*
+ * Date: 2026-10-30
+ * Turning database failures into sentences: toMessage, ok, fail, requireRows,
+ * requireWrite.
+ * Used by every file in src/lib/queries.
+*/
 
 import type { PostgrestError } from "@supabase/supabase-js";
 
@@ -39,16 +33,13 @@ const MESSAGES: Record<string, string> = {
   PGRST301: "Your session has expired. Please sign in again.",
 };
 
-/**
- * Converts a PostgREST error into a sentence.
- *
- * Returns mapped copy where we have it, else a generic line — guessing at copy
- * for an unmapped code is worse than admitting we have not handled it. The
- * original always reaches the console so it stays debuggable.
- *
- * @param error The error `supabase-js` returned. It never throws, so this is
- *   read off the result rather than caught.
- */
+/*
+* Def: toMessage
+* Desc: Converts a PostgREST error into a sentence. Guessing at copy for an
+* unmapped code is worse than admitting it is unhandled, so the original
+* always reaches the console for debugging.
+* Return: mapped copy, or a generic line.
+*/
 export function toMessage(error: PostgrestError): string {
   const known = MESSAGES[error.code];
   if (known !== undefined) return known;
@@ -67,38 +58,26 @@ export function ok<T>(data: T): AsyncResult<T> {
   return { data, error: null };
 }
 
-/**
- * Guards a write that RLS can block silently — the most important function here,
- * because the failure it catches produces no error at all.
- *
- * RLS does not deny a row you may not touch, it makes the row invisible. So an
- * UPDATE or DELETE filtered out by a `USING` clause matches zero rows and
- * succeeds: `error === null` does not mean the write happened. Only `WITH CHECK`
- * violations raise `42501`. Every update and delete therefore chains `.select()`
- * and passes the rows here.
- *
- * Returns the first row written, or a failure when nothing was.
- *
- * @param rows What `.select()` returned from the write.
- * @param message What to tell the user when nothing was written.
- */
+/*
+* Def: requireRows
+* Desc: Guards a write that RLS can block silently -- the failure it catches
+* produces no error at all. An UPDATE or DELETE filtered out by a USING clause
+* matches zero rows and still succeeds, so every update and delete chains
+* `.select()` and passes the rows here to find out.
+* Return: the first row written, or a failure when nothing was.
+*/
 export function requireRows<T>(rows: T[] | null, message: string): AsyncResult<T> {
   if (rows === null || rows.length === 0) return fail(message);
   return ok(rows[0]!);
 }
 
-/**
- * {@link requireRows} for a write whose row the caller does not want — unsaving
- * a listing, leaving a conversation, deleting a photo.
- *
- * Exists because `requireRows` resolves to `AsyncResult<T>` and these call sites
- * want `AsyncResult<null>`, so without it each hand-rolls the length check.
- *
- * Returns `ok(null)` on a real write, or a failure when nothing was written.
- *
- * @param rows What `.select()` returned from the write.
- * @param message What to tell the user when nothing was written.
- */
+/*
+* Def: requireWrite
+* Desc: requireRows for a write whose row the caller does not want -- unsaving
+* a listing, leaving a conversation. Exists because requireRows resolves to
+* AsyncResult<T> and these call sites want AsyncResult<null>.
+* Return: ok(null) on a real write, or a failure when nothing was written.
+*/
 export function requireWrite(rows: unknown[] | null, message: string): AsyncResult<null> {
   if (rows === null || rows.length === 0) return fail(message);
   return ok(null);

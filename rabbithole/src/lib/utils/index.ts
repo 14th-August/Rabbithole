@@ -1,6 +1,7 @@
 /*
- * Date: 2026-10-30
- * Barrel for the pure helpers: listing validation, and the display formatters.
+ * Date: 2026-11-15
+ * Barrel for the pure helpers: listing validation, the display formatters,
+ * message grouping, and the handoff stage.
  * Used by screens and components; import from "@/lib/utils", not the files in it.
 */
 
@@ -12,8 +13,25 @@ export {
   formatRelativeTime,
   formatCondition,
   formatCampus,
+  formatListingStatus,
+  formatDayDivider,
+  formatClockTime,
+  formatPaymentMethods,
+  formatMessagePreview,
+  formatDuration,
   type FormattedRating,
 } from "./format";
+
+export { handoffStage, type HandoffFacts, type HandoffStage } from "./handoff";
+
+export { groupMessages, type MessageGroup } from "./messageGrouping";
+
+export {
+  MESSAGE_EDIT_WINDOW_MS,
+  canChangeMessage,
+  canEditMessage,
+  isOwnLiveMessage,
+} from "./messageActions";
 
 export {
   validateListing,

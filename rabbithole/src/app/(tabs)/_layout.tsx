@@ -1,5 +1,5 @@
 /*
- * Date: 2026-10-30
+ * Date: 2026-11-16
  * The signed-in app's tab bar, plus the bell and profile glyphs floating over it.
  * Arranges every screen in src/app/(tabs).
 */
@@ -8,8 +8,11 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
 // `expo-router` directly is the deprecated path in SDK 57.
 import { Tabs } from "expo-router/js-tabs";
-import { Alert, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { OverlayProvider, useOverlay } from "@/lib/overlay";
+import { SavesProvider } from "@/lib/saves";
 
 /** Brand blue. The plus at rest, and the same value as the app icon and splash. */
 const BRAND = "#0165F2";
@@ -69,101 +72,111 @@ export default function TabLayout() {
   const insets = useSafeAreaInsets();
 
   return (
-    <View style={styles.screen}>
-      <Tabs
-        screenOptions={{
-          headerShown: false,
-          tabBarActiveTintColor: styles.tabIconSelected.color,
-          tabBarInactiveTintColor: styles.tabIcon.color,
-          // An explicit colour in here beats the active tint, keeping labels black.
-          tabBarLabelStyle: styles.tabLabel,
-          tabBarItemStyle: styles.tabBarItem,
-          // Inline: a runtime inset, which a StyleSheet cannot hold.
-          tabBarStyle: [styles.tabBar, { marginBottom: insets.bottom + 8 }],
-        }}
-      >
-        {/* React Navigation calls tabBarIcon with { color, focused, size }.
-            `color` is already resolved to the active or inactive tint set
-            above, and `focused` is the boolean this swaps outline for filled
-            on, so selection is never carried by colour alone. */}
-        <Tabs.Screen
-          name="index"
-          options={{
-            title: "Discover",
-            // A storefront, not a grid: the shop, not the layout.
-            tabBarIcon: ({ color, focused }) => (
-              <Ionicons
-                name={focused ? "storefront" : "storefront-outline"}
-                size={ICON_SIZE}
-                color={iconColor(color)}
-              />
-            ),
-          }}
-        />
+    /* Scoped here, not the root: every screen that presents a popup card
+       (Discover's listing detail now, Saved's own copy too) lives inside
+       this tab group -- the auth screens and the standalone profile/
+       conversation routes never need it. */
+    <SavesProvider>
+      {/* Same reach as SavesProvider, for the same reason: NotificationsButton
+          and ProfileButton below read this across the same tab-group boundary. */}
+      <OverlayProvider>
+        <View style={styles.screen}>
+          <Tabs
+            screenOptions={{
+              headerShown: false,
+              tabBarActiveTintColor: styles.tabIconSelected.color,
+              tabBarInactiveTintColor: styles.tabIcon.color,
+              // An explicit colour in here beats the active tint, keeping labels black.
+              tabBarLabelStyle: styles.tabLabel,
+              tabBarItemStyle: styles.tabBarItem,
+              // Inline: a runtime inset, which a StyleSheet cannot hold.
+              tabBarStyle: [styles.tabBar, { marginBottom: insets.bottom + 8 }],
+            }}
+          >
+            {/* React Navigation calls tabBarIcon with { color, focused, size }.
+                `color` is already resolved to the active or inactive tint set
+                above, and `focused` is the boolean this swaps outline for filled
+                on, so selection is never carried by colour alone. */}
+            <Tabs.Screen
+              name="index"
+              options={{
+                title: "Discover",
+                // A storefront, not a grid: the shop, not the layout.
+                tabBarIcon: ({ color, focused }) => (
+                  <Ionicons
+                    name={focused ? "storefront" : "storefront-outline"}
+                    size={ICON_SIZE}
+                    color={iconColor(color)}
+                  />
+                ),
+              }}
+            />
 
-        <Tabs.Screen
-          name="messages"
-          options={{
-            title: "Messages",
-            tabBarIcon: ({ color, focused }) => (
-              <Ionicons
-                name={focused ? "chatbubble-ellipses" : "chatbubble-ellipses-outline"}
-                size={ICON_SIZE}
-                color={iconColor(color)}
-              />
-            ),
-          }}
-        />
+            <Tabs.Screen
+              name="messages"
+              options={{
+                title: "Messages",
+                tabBarIcon: ({ color, focused }) => (
+                  <Ionicons
+                    name={focused ? "chatbubble-ellipses" : "chatbubble-ellipses-outline"}
+                    size={ICON_SIZE}
+                    color={iconColor(color)}
+                  />
+                ),
+              }}
+            />
 
-        <Tabs.Screen
-          name="create"
-          options={{
-            // Empty, not absent — a caption would crowd the two labels beside it.
-            title: "",
-            // The only name a screen reader has for this tab.
-            tabBarAccessibilityLabel: "Post a listing",
-            // Skips the centring nudge; this one is meant to ride high.
-            tabBarItemStyle: styles.tabBarItemRaised,
-            // Takes `focused`, not `color`. The circle is its own fill rather
-            // than a tinted glyph, so selection darkens the button itself.
-            tabBarIcon: ({ focused }) => (
-              <View style={[styles.plus, focused ? styles.plusFocused : null]}>
-                <Ionicons name="add" size={24} color={styles.plusGlyph.color} />
-              </View>
-            ),
-          }}
-        />
+            <Tabs.Screen
+              name="create"
+              options={{
+                // Empty, not absent — a caption would crowd the two labels beside it.
+                title: "",
+                // The only name a screen reader has for this tab.
+                tabBarAccessibilityLabel: "Post a listing",
+                // Skips the centring nudge; this one is meant to ride high.
+                tabBarItemStyle: styles.tabBarItemRaised,
+                // Takes `focused`, not `color`. The circle is its own fill rather
+                // than a tinted glyph, so selection darkens the button itself.
+                tabBarIcon: ({ focused }) => (
+                  <View style={[styles.plus, focused ? styles.plusFocused : null]}>
+                    <Ionicons name="add" size={24} color={styles.plusGlyph.color} />
+                  </View>
+                ),
+              }}
+            />
 
-        <Tabs.Screen
-          name="saved"
-          options={{
-            title: "Saved",
-            tabBarIcon: ({ color, focused }) => (
-              <Ionicons name={focused ? "heart" : "heart-outline"} size={ICON_SIZE} color={iconColor(color)} />
-            ),
-          }}
-        />
+            <Tabs.Screen
+              name="saved"
+              options={{
+                title: "Saved",
+                tabBarIcon: ({ color, focused }) => (
+                  <Ionicons name={focused ? "heart" : "heart-outline"} size={ICON_SIZE} color={iconColor(color)} />
+                ),
+              }}
+            />
 
-        <Tabs.Screen
-          name="uploads"
-          options={{
-            title: "Uploads",
-            // A price tag, not an upload arrow: the listing, not the act.
-            tabBarIcon: ({ color, focused }) => (
-              <Ionicons
-                name={focused ? "pricetag" : "pricetag-outline"}
-                size={ICON_SIZE}
-                color={iconColor(color)}
-              />
-            ),
-          }}
-        />
-      </Tabs>
+            <Tabs.Screen
+              name="uploads"
+              options={{
+                title: "Uploads",
+                // A price tag, not an upload arrow: the listing, not the act.
+                tabBarIcon: ({ color, focused }) => (
+                  <Ionicons
+                    name={focused ? "pricetag" : "pricetag-outline"}
+                    size={ICON_SIZE}
+                    color={iconColor(color)}
+                  />
+                ),
+              }}
+            />
+          </Tabs>
 
-      {/* Outside `Tabs`, which renders only its screens — a child here vanishes. */}
-      <NotificationsButton />
-      <ProfileButton />
-    </View>
+          {/* Outside `Tabs`, which renders only its screens — a child here vanishes. */}
+          <NotificationsButton />
+          <ProfileButton />
+        </View>
+      </OverlayProvider>
+    </SavesProvider>
   );
 }
 
@@ -171,20 +184,25 @@ export default function TabLayout() {
 * Def: NotificationsButton
 * Desc: The bell, sitting immediately left of the profile glyph. Floats over
 * every tab the same way, since notifications are not Discover-specific.
-* Nothing is built behind it yet -- typedRoutes makes pushing to /notifications
-* a compile error until that route exists, which is the guard keeping this
-* honest. An Alert rather than no handler: a control that cannot be tapped
-* still invites the tap that tells you so.
+* Opens /notifications, a root-level route so the tab bar hides behind it.
 * Return: the absolutely-positioned bell.
 */
 function NotificationsButton() {
+  const router = useRouter();
   // Must match ProfileButton, create.tsx and index.tsx. All four put their top
   // edge on insets.top + 8; if one moves the title stops sharing a centre line.
   const insets = useSafeAreaInsets();
 
+  // This glyph floats outside every screen's own tree, so a screen's bottom
+  // sheet -- nested deep inside Tabs -- can never out-rank it in paint order
+  // no matter its own zIndex. Stepping aside while one is open is the fix,
+  // since the sheet cannot step over it.
+  const { isOpen } = useOverlay();
+  if (isOpen) return null;
+
   return (
     <Pressable
-      onPress={() => Alert.alert("Notifications", "Notifications aren't turned on yet.")}
+      onPress={() => router.push("/notifications")}
       accessibilityRole="button"
       accessibilityLabel="Notifications"
       hitSlop={BELL_HIT_SLOP}
@@ -207,6 +225,10 @@ function ProfileButton() {
   const router = useRouter();
   // Nothing else holds this clear of the notch: the root Stack hides its header.
   const insets = useSafeAreaInsets();
+
+  // Same reason NotificationsButton steps aside -- see its own comment.
+  const { isOpen } = useOverlay();
+  if (isOpen) return null;
 
   return (
     <Pressable

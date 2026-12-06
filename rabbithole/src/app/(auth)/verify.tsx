@@ -17,10 +17,7 @@ import { RESEND_COOLDOWN_SECONDS, confirmSignUp, resendSignUpCode } from "@/lib/
 import { supabase } from "@/lib/supabase";
 import { useAsync } from "@/lib/hooks";
 
-/** Matches the other two auth screens, so the logo does not shift. */
 const LOGO_SIZE = 96;
-
-/** Digits in a confirmation code. Set by `otp_length` in `supabase/config.toml`. */
 const CODE_LENGTH = 6;
 
 /*
@@ -279,7 +276,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
     fontWeight: "400",
-    // Error red, matching the inline field errors above it.
     color: "#DC2626",
     marginTop: 4,
   },
@@ -295,14 +291,12 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
     fontWeight: "400",
-    // Secondary text - the sentence, not the link beside it.
     color: "#4C5566",
   },
   footerLink: {
     fontSize: 13,
     lineHeight: 18,
     fontWeight: "400",
-    // Brand blue. The same literal as the Button fill and the app icon.
     color: "#0165F2",
   },
 });

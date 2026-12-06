@@ -1,29 +1,17 @@
-/**
- * Create-form checks that run before a listing is worth sending.
- *
- * Decides whether a draft is complete and within limits, and reads a typed
- * price back into integer cents. Every limit mirrors a CHECK constraint in
- * `..._enums_and_tables.sql`, which is what actually enforces it — this exists
- * so a 201-character title costs a keystroke instead of a round trip.
- *
- * Returns: `validateListing` returns the first {@link ListingProblem}, or `null`
- * when the draft is ready. `parsePriceToCents` returns cents, or `null`.
- */
+/*
+ * Date: 2026-10-30
+ * Create-form checks that run before a listing is worth sending: validateListing,
+ * parsePriceToCents, normalizeTag, clampPriceInput.
+ * Used by create.tsx, before a round trip is spent.
+*/
 
 import type { Campus, ListingCondition } from "@/types";
 
-/**
- * A listing as the Create form holds it, before anything is parsed.
- *
- * `price` is raw field text rather than a number, because "is this even a price"
- * is one of the questions {@link validateListing} answers. The selections are
- * nullable because "not chosen yet" is a real state, distinct from any value.
- */
+/** A listing as the Create form holds it, before anything is parsed. `price`
+ *  is raw field text, not a number -- "is this even a price" is a question
+ *  validateListing answers. */
 export interface ListingDraft {
-  /**
-   * How many photos are attached. A count, not the photos: this module is pure
-   * and has no business holding a picker asset.
-   */
+  /** A count, not the photos: this module is pure. */
   photoCount: number;
 
   title: string;
@@ -38,19 +26,12 @@ export interface ListingDraft {
 
   description: string;
 
-  /**
-   * Required, unlike the meetup spot beside it. The feed is browsed by campus,
-   * so a listing without one would be invisible rather than universal.
-   */
+  /** Required: the feed is browsed by campus, so a listing without one would
+   *  be invisible rather than universal. */
   campus: Campus | null;
 
-  /**
-   * Free text describing where to meet — "Bldg 300 lobby, by the benches".
-   *
-   * Optional, and distinct from the campus above it: the campus is what the
-   * feed filters on, this is whatever the seller wants to add on top. Maps to
-   * `listings.pickup_hint`, which is nullable.
-   */
+  /** Free text describing where to meet. Optional, and distinct from campus
+   *  above it -- that is what the feed filters on, this is extra. */
   pickupHint: string;
 
   categoryId: string | null;
@@ -84,39 +65,24 @@ const DESCRIPTION_MAX = 4000;
 /** Mirrors `char_length(pickup_hint) <= 200`. */
 const PICKUP_HINT_MAX = 200;
 
-/**
- * Mirrors the `listings_price_within_cap` CHECK: $100,000 in integer cents.
- *
- * A ceiling for typos rather than for expensive items — nothing on a student
- * marketplace costs this much, and an unbounded field produced an $8.8 million
- * listing on the first afternoon of real use. Moving it means moving the
- * constraint in the same change; this number is not the guard.
- */
+/** Mirrors `listings_price_within_cap`: $100,000 in cents. A ceiling for
+ *  typos, not expensive items -- an unbounded field once produced an $8.8
+ *  million listing. Moving it means moving the constraint too. */
 const PRICE_MAX_CENTS = 10_000_000;
 
-/**
- * Mirrors the CHECK on `tags.name` exactly.
- *
- * Lowercase is not a style choice. `tags.name` is `citext`, so comparison is
- * case-insensitive — but the CHECK uses `~`, which has no citext overload and
- * therefore matches case-SENSITIVELY against this pattern. "BIOL121" compares
- * equal to an existing "biol121" and is still refused on insert.
- */
+/** Mirrors the CHECK on `tags.name`. Lowercase is not a style choice: the
+ *  CHECK's `~` has no citext overload, so it matches case-sensitively even
+ *  though the column itself is case-insensitive. */
 const TAG = /^[a-z0-9][a-z0-9-]{0,29}$/;
 
-/**
- * Checks a draft against the same limits the database enforces.
- *
- * Returns only the FIRST problem, in the order the fields appear on screen, so
- * the user is told about the topmost thing to fix rather than an arbitrary one.
- * `null` means ready to send.
- *
- * Photos ARE required here, and the schema disagrees: `listing_images` has no
- * minimum and `listing_summaries.primary_image` is nullable, because a listing
- * can legitimately lose its photos later. That is a storage question. Whether a
- * seller may post without one is a product question, and the answer is no — a
- * photoless card is the one nobody taps.
- */
+/*
+* Def: validateListing
+* Desc: Checks a draft against the same limits the database enforces. Photos
+* ARE required here even though the schema allows a photoless listing later --
+* that's a storage question, and whether a seller may post without one is a
+* separate product question, answered no.
+* Return: the FIRST problem, in on-screen order, or null when ready to send.
+*/
 export function validateListing(draft: ListingDraft): ListingProblem | null {
   // First, because the photo well is the first thing on the form.
   if (draft.photoCount === 0) {
@@ -179,17 +145,14 @@ export function validateListing(draft: ListingDraft): ListingProblem | null {
   return null;
 }
 
-/**
- * Reads a typed price back into integer cents.
- *
- * Forgiving about input — a leading `$`, separators and spaces are stripped,
- * because people paste prices. Strict after that: digits, optionally one or two
- * decimals.
- *
- * Returns cents, or `null` when the text is not a price. `"0"` parses to `0`, a
- * real price meaning free — callers must not read a falsy result as "no price
- * given". Only `null` means that.
- */
+/*
+* Def: parsePriceToCents
+* Desc: Reads a typed price back into integer cents. Forgiving about input --
+* a leading $, separators and spaces are stripped, since people paste prices.
+* Strict after that: digits, optionally one or two decimals.
+* Return: cents, or null when the text is not a price. `"0"` parses to `0`, a
+* real price meaning free -- only null means "no price given".
+*/
 export function parsePriceToCents(value: string): number | null {
   const cleaned = value.trim().replace(/[$,\s]/g, "");
   if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) return null;
@@ -201,35 +164,26 @@ export function parsePriceToCents(value: string): number | null {
   return Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
 }
 
-/**
- * Cleans a typed tag into something the database will accept.
- *
- * Forgiving first: trims, lowercases, and turns runs of whitespace into single
- * hyphens, because "BIOL 121" is what someone types and `biol-121` is what the
- * column takes. Strict after that — anything the CHECK would refuse comes back
- * as `null` rather than being mangled into a different tag than was meant.
- *
- * Returns the normalised tag, or `null` when the text cannot become one.
- */
+/*
+* Def: normalizeTag
+* Desc: Cleans a typed tag into something the database will accept. Forgiving
+* first -- trims, lowercases, turns whitespace into hyphens. Strict after:
+* anything the CHECK would refuse comes back null rather than mangled.
+* Return: the normalised tag, or null when the text cannot become one.
+*/
 export function normalizeTag(value: string): string | null {
   const tag = value.trim().toLowerCase().replace(/\s+/g, "-");
   return TAG.test(tag) ? tag : null;
 }
 
-/**
- * Clamps what a price field accepts, as it is typed.
- *
- * Drops anything that is not a digit or a dot, keeps only the first dot, and
- * cuts the fractional part at two places — so "3000.888888" can never be typed
- * in the first place. {@link parsePriceToCents} would refuse that string at
- * submit, which is the correct guard and the wrong moment: by then the user has
- * typed six digits nobody told them were a problem.
- *
- * A trailing dot survives on purpose. "12." is a half-typed "12.50", not a
- * mistake, and stripping it would fight the keyboard mid-entry.
- *
- * Returns the text the field should now hold.
- */
+/*
+* Def: clampPriceInput
+* Desc: Clamps what a price field accepts, as it is typed -- digits and one
+* dot, cut at two decimal places, so a bad price can never be typed in the
+* first place rather than refused at submit. A trailing dot survives: "12." is
+* a half-typed "12.50", not a mistake.
+* Return: the text the field should now hold.
+*/
 export function clampPriceInput(value: string): string {
   const digitsAndDots = value.replace(/[^0-9.]/g, "");
   const [whole = "", ...rest] = digitsAndDots.split(".");

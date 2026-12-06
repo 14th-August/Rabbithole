@@ -1,104 +1,134 @@
-/**
- * Reading and writing listings.
- *
- * The Browse feed reads one page of `listing_summaries`; Create writes a row,
- * its photos and its live status. Posting is four statements rather than one
- * because storage is not transactional — see {@link createListing}, where the
- * `draft` status is what makes a half-finished publish recoverable.
- *
- * Returns: `AsyncResult` throughout. An empty feed is `[]` with no error;
- * nothing to sell is not a fault.
- */
+/*
+ * Date: 2026-11-02
+ * Reading and writing listings: the Browse feed, and createListing's post.
+ * Used by Discover, Saved and create.tsx.
+*/
 
 import type { Db } from "@/lib/supabase";
 import type { AsyncResult } from "@/lib/hooks";
-import type { Campus, Listing, ListingSummary, TablesInsert } from "@/types";
+import type {
+  Campus,
+  Listing,
+  ListingCondition,
+  ListingDetail,
+  ListingSummary,
+  TablesInsert,
+} from "@/types";
 
 import { fail, ok, requireRows, toMessage } from "./errors";
-import { viewRows } from "./rows";
-import { uploadListingImage, type ImageAsset } from "./storage";
+import { viewRow, viewRows } from "./rows";
+import { sweepMessageMediaCleanup, uploadListingImage, type ImageAsset } from "./storage";
 import { attachTags } from "./tags";
 
-/**
- * The columns of `listings` that {@link Listing} declares.
- *
- * Named rather than `*` for one reason: `search_vector` is a generated tsvector
- * that no hand-written type carries, and it is the largest column on the row.
- * Selecting it would ship a few KB of index data back on every write.
- */
+/** The columns of `listings` {@link Listing} declares -- not `*`, since
+ *  `search_vector` is a generated tsvector no type carries and the largest
+ *  column on the row. */
 const LISTING_COLUMNS =
   "id, seller_id, category_id, default_meetup_spot_id, title, description, " +
   "price_cents, condition, status, pickup_hint, campus, is_negotiable, " +
   "accepts_cash, accepts_etransfer, created_at, bumped_at, expires_at, " +
   "updated_at, sold_at";
 
-/**
- * Listings per page: two columns of ten.
- *
- * Also the number the feed fetches ahead of itself — see {@link getListingFeed},
- * which asks for one more row than this to learn whether a next page exists.
- */
+/** The columns of `listing_summaries` {@link ListingSummary} declares -- not
+ *  `*`, so `search_vector` (now selected by the view so .textSearch() can
+ *  filter on it) stays a filter and never a selected byte. */
+const LISTING_SUMMARY_COLUMNS =
+  "id, seller_id, category_id, title, description, price_cents, condition, " +
+  "status, campus, pickup_hint, is_negotiable, accepts_cash, accepts_etransfer, " +
+  "bumped_at, expires_at, created_at, updated_at, sold_at, seller, " +
+  "meetup_spot, primary_image, image_count, is_saved";
+
+/** Listings per page: two columns of ten. getListingFeed asks for one more
+ *  row than this to learn whether a next page exists. */
 export const FEED_PAGE_SIZE = 20;
 
-/**
- * One page of the Browse feed.
- *
- * Satisfies `PageOf<ListingSummary>` structurally, which is what lets `usePaged`
- * consume it with no wrapper and no import either way.
- */
+/** One page of the Browse feed. Satisfies `PageOf<ListingSummary>`
+ *  structurally, so `usePaged` consumes it with no wrapper. */
 export interface ListingFeedPage {
   /** Up to {@link FEED_PAGE_SIZE} rows, freshest first. */
   items: ListingSummary[];
 
-  /**
-   * Whether a further page exists.
-   *
-   * Derived from an extra row rather than a `count`, so asking costs nothing —
-   * see {@link getListingFeed}.
-   */
+  /** Whether a further page exists. Derived from an extra row rather than a
+   *  `count`, so asking costs nothing. */
   hasMore: boolean;
 }
 
+/** How the Browse feed is ordered. Two dimensions, four members, and only one
+ *  can be active -- the filter sheet shows price and recency as separate rows
+ *  but they write the same slot. */
+export type FeedSort = "newest" | "oldest" | "price_high" | "price_low";
+
+/** Each sort's column and direction. Recency is `bumped_at`, never
+ *  `created_at` -- renewing a listing lifts it without backdating it. */
+const SORTS: Record<FeedSort, { column: "bumped_at" | "price_cents"; ascending: boolean }> = {
+  newest: { column: "bumped_at", ascending: false },
+  oldest: { column: "bumped_at", ascending: true },
+  price_high: { column: "price_cents", ascending: false },
+  price_low: { column: "price_cents", ascending: true },
+};
+
 /** Everything {@link getListingFeed} takes beyond the client. */
 export interface ListingFeedOptions {
-  /**
-   * The campus to browse, or omitted for every campus at once.
-   *
-   * Given, it is the leading column of `listings_feed_idx`. Omitted is the
-   * Discover default, and the reason `listings_recent_idx` exists: handing an
-   * item over in person is still the proposition, but whether a textbook is
-   * worth a ferry is the student's call to make, not the feed's.
-   */
+  /** Omitted is every campus at once -- Discover's default, since whether a
+   *  textbook is worth a ferry is the student's call, not the feed's. */
   campus?: Campus;
 
   /** 0-based. Page 0 is the first {@link FEED_PAGE_SIZE} listings. */
   page?: number;
 
-  /**
-   * A seller whose own listings to leave out. Discover passes the signed-in
-   * viewer, so that you never browse your own stock.
-   *
-   * A product rule, not a security boundary. RLS is the authorization layer;
-   * a `seller_id` filter written here is false comfort as one.
-   */
+  /** A seller whose own listings to leave out. A product rule, not a security
+   *  boundary -- RLS is the authorization layer. */
   excludeSellerId?: string;
+
+  /** A list, not one id: choosing a parent category means "this and its
+   *  children", since listings sit on the leaves and nothing is filed under
+   *  Textbooks itself. Omitted is every category. */
+  categoryIds?: readonly string[];
+
+  /** The most a listing may cost, in cents, inclusive. `0` is free only, not
+   *  "no limit" -- checked against `undefined`, never for truthiness. Omitted
+   *  is no ceiling. */
+  maxPriceCents?: number;
+
+  /** How to order the page. Defaults to `newest`. */
+  sort?: FeedSort;
+
+  /** Keyword match against `search_vector` (title weighted over description).
+   *  Trimmed; empty after trimming is treated the same as omitted. Matching
+   *  only -- results still order by `sort`, not by relevance. */
+  search?: string;
 }
 
-/**
- * One page of live listings, freshest first, across every campus or one of them.
- *
- * `status` is filtered here rather than left to RLS, and that is load-bearing:
- * the listings SELECT policy admits `active`, `reserved`, `sold` and `expired`
- * alike, because a buyer holding a link to a sold item should still see it.
- * A feed that inherited that policy would show sold stock to everyone.
- *
- * Sorted on `bumped_at`, never `created_at` — renewing a listing lifts it
- * without backdating it, and `listings_feed_idx` is ordered for exactly this.
- *
- * Returns the page, or `[]` with no error when nothing matches.
- *
- * @param options Which campus if any, which page, and whose listings to hide.
- */
+/*
+* Def: getMaxListingPrice
+* Desc: The highest price among live listings, in cents -- the top of
+* Discover's price slider. Deliberately unfiltered by campus or category, or
+* the ceiling would jump under your finger as you narrowed.
+* Return: the price, or `0` when nothing is live, the signal to offer no slider.
+*/
+export async function getMaxListingPrice(db: Db): Promise<AsyncResult<number>> {
+  const { data, error } = await db
+    .from("listings")
+    .select("price_cents")
+    .eq("status", "active")
+    .order("price_cents", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) return fail(toMessage(error));
+
+  return ok(data?.price_cents ?? 0);
+}
+
+/*
+* Def: getListingFeed
+* Desc: One page of live listings, narrowed and ordered by the filter sheet.
+* `status` is filtered here rather than left to RLS, since the SELECT policy
+* admits sold and expired rows too -- a buyer holding a link should still see
+* them, but the feed must not. Every sort carries an `id` tiebreak for a
+* stable total order across pages.
+* Return: the page, or `[]` with no error when nothing matches.
+*/
 export async function getListingFeed(
   db: Db,
   options: ListingFeedOptions,
@@ -110,7 +140,10 @@ export async function getListingFeed(
   // this asks for FEED_PAGE_SIZE + 1 rows: if the extra one comes back there is
   // another page. An exact count would mean a second scan of the whole campus
   // on every scroll, to render a number nothing displays.
-  const filtered = db.from("listing_summaries").select("*").eq("status", "active");
+  const filtered = db
+    .from("listing_summaries")
+    .select(LISTING_SUMMARY_COLUMNS)
+    .eq("status", "active");
 
   // Narrowing to one campus is the indexed path: listings_feed_idx leads on
   // campus. Unscoped, the planner takes listings_recent_idx, which exists for
@@ -127,10 +160,43 @@ export async function getListingFeed(
       ? scoped
       : scoped.neq("seller_id", options.excludeSellerId);
 
+  // An empty array would mean "match nothing", which no caller wants and which
+  // reads as a bug on screen. Omitted and empty are both "every category".
+  const categorised =
+    options.categoryIds === undefined || options.categoryIds.length === 0
+      ? visible
+      : visible.in("category_id", options.categoryIds);
+
+  // `=== undefined`, never a falsiness test: 0 is "free only", and a caller
+  // testing truthiness here would silently drop that filter.
+  const capped =
+    options.maxPriceCents === undefined
+      ? categorised
+      : categorised.lte("price_cents", options.maxPriceCents);
+
+  // Matching only, no relevance ordering -- PostgREST can't .order() by a
+  // computed rank, and ranking would need an RPC duplicating this view's own
+  // seller/meetup_spot/image SQL. Results still order by `sort` below.
+  const searched =
+    options.search === undefined || options.search.trim() === ""
+      ? capped
+      : capped.textSearch("search_vector", options.search.trim(), {
+          type: "websearch",
+          config: "english",
+        });
+
+  const sort = SORTS[options.sort ?? "newest"];
+
   // Applied after the filters because .order/.range return a transform builder,
   // which has no .eq to append to.
-  const { data, error } = await visible
-    .order("bumped_at", { ascending: false })
+  const { data, error } = await searched
+    .order(sort.column, { ascending: sort.ascending })
+    // The tiebreak that makes OFFSET deterministic, not a nicety. price_cents
+    // ties constantly -- every free listing is 0 -- and Postgres guarantees no
+    // order among equal keys, so a page boundary inside a block of equal prices
+    // repeats and drops rows with no concurrent writes at all. Same direction
+    // as the key, so one btree serves both directions on a backward scan.
+    .order("id", { ascending: sort.ascending })
     .range(from, from + FEED_PAGE_SIZE);
 
   if (error) return fail(toMessage(error));
@@ -146,38 +212,181 @@ export async function getListingFeed(
   });
 }
 
-/**
- * How many photos one listing may carry.
- *
- * A product rule, not a schema one — `listing_images.position` is
- * `CHECK (position between 0 and 7)`, so raising this needs no migration. The
- * Create screen reads it for the picker's `selectionLimit`, and
- * {@link createListing} enforces it again, so the two cannot drift.
- */
+/*
+* Def: getListingDetail
+* Desc: One listing's full detail, by id, for the overlay a feed card taps
+* through to. Reads `listing_detail`, which carries the same security_invoker
+* RLS boundary listing_summaries does -- no extra status filter is needed
+* here the way getListingFeed needs one, since this is a by-id fetch for a
+* listing already visible somewhere, not a browse.
+* Return: the row, or a failure when it doesn't exist or isn't visible to the caller.
+*/
+export async function getListingDetail(
+  db: Db,
+  listingId: string,
+): Promise<AsyncResult<ListingDetail>> {
+  const { data, error } = await db
+    .from("listing_detail")
+    .select("*")
+    .eq("id", listingId)
+    .maybeSingle();
+
+  if (error) return fail(toMessage(error));
+  if (data === null) return fail("We couldn't find that listing.");
+
+  return ok(viewRow<ListingDetail>(data));
+}
+
+/*
+* Def: getMyListings
+* Desc: One page of everything this seller has posted, every status except
+* removed -- listings_seller_idx (seller_id, created_at desc) is built for
+* exactly this, and the owner-sees-own-drafts clause in the listings SELECT
+* policy is what makes a draft visible here at all. Removed is excluded:
+* remove_listing() already deleted its conversations, and Uploads has
+* nothing left to do with a dead listing either. Ordered by created_at,
+* not bumped_at: this is "what have I posted", not a feed to browse.
+* `sellerId` takes `null` so Uploads' usePaged fetcher can pass its own
+* viewer id straight through for the one render before the session settles,
+* the same moment every other screen's "non-null by mount" comment covers --
+* here it is checked rather than assumed, since this query cannot run at all
+* without it.
+* Return: the page, or `[]` with no error when nothing's been posted.
+*/
+export async function getMyListings(
+  db: Db,
+  sellerId: string | null,
+  page = 0,
+): Promise<AsyncResult<ListingFeedPage>> {
+  if (sellerId === null) return ok({ items: [], hasMore: false });
+
+  const from = page * FEED_PAGE_SIZE;
+
+  const { data, error } = await db
+    .from("listing_summaries")
+    .select(LISTING_SUMMARY_COLUMNS)
+    .eq("seller_id", sellerId)
+    // Removed is the one status this list doesn't carry forward -- removing
+    // takes its conversations with it, and Uploads has nothing left to show
+    // for it either.
+    .neq("status", "removed")
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .range(from, from + FEED_PAGE_SIZE);
+
+  if (error) return fail(toMessage(error));
+
+  const rows = viewRows<ListingSummary>(data);
+  const hasMore = rows.length > FEED_PAGE_SIZE;
+
+  return ok({
+    items: hasMore ? rows.slice(0, FEED_PAGE_SIZE) : rows,
+    hasMore,
+  });
+}
+
+/*
+* Def: renewListing
+* Desc: Calls the renew_listing RPC -- built, reviewed, and never called
+* until now. It only accepts an active or expired listing owned by the
+* caller, bumping it and resetting its 30-day clock in one statement.
+* Return: ok(null) on success.
+*/
+export async function renewListing(db: Db, listingId: string): Promise<AsyncResult<null>> {
+  const { error } = await db.rpc("renew_listing", { p_listing_id: listingId });
+
+  if (error) return fail(toMessage(error));
+  return ok(null);
+}
+
+/*
+* Def: removeListing
+* Desc: Calls the remove_listing RPC. conversations has no client UPDATE or
+* DELETE policy -- every buyer's thread about this listing is deleted
+* server-side, in the same transaction as the status change, which a plain
+* client `.update()` could never do on its own. The threads' chat media is
+* queued by the RPC and swept here without waiting -- an unswept file costs
+* storage, not correctness.
+* Return: ok(null) once the listing is removed and its conversations gone.
+*/
+export async function removeListing(db: Db, listingId: string): Promise<AsyncResult<null>> {
+  const { error } = await db.rpc("remove_listing", { p_listing_id: listingId });
+
+  if (error) return fail(toMessage(error));
+  void sweepMessageMediaCleanup(db);
+  return ok(null);
+}
+
+/** What {@link updateListing} may change -- exactly create.tsx's own fields.
+ *  Photos and the meetup spot are not editable here because the create form
+ *  itself has no control for either. */
+export interface ListingEdit {
+  title: string;
+  description: string;
+  price_cents: number;
+  condition: ListingCondition;
+  campus: Campus;
+  pickup_hint: string | null;
+  accepts_cash: boolean;
+  accepts_etransfer: boolean;
+  category_id: string;
+}
+
+/*
+* Def: updateListing
+* Desc: Writes the seller's own edits, then replaces the tag set whole --
+* attachTags only ever adds links, so a tag the seller removed has to be
+* unlinked here first. Tags run after the field update and report their own
+* failure against it rather than rolling it back, the same asymmetry
+* createListing draws between the row and its metadata.
+* Return: the updated row, or a failure naming what went wrong.
+*/
+export async function updateListing(
+  db: Db,
+  listingId: string,
+  edit: ListingEdit,
+  tags: readonly string[] = [],
+): Promise<AsyncResult<Listing>> {
+  const { data, error } = await db
+    .from("listings")
+    .update(edit)
+    .eq("id", listingId)
+    .select(LISTING_COLUMNS);
+
+  if (error) return fail(toMessage(error));
+
+  const updated = requireRows(data as unknown as Listing[], "Your edits didn't save.");
+  if (updated.error !== null) return updated;
+
+  const untagged = await db.from("listing_tags").delete().eq("listing_id", listingId);
+  if (untagged.error) {
+    return fail(`${toMessage(untagged.error)} Your other changes were saved.`);
+  }
+
+  const tagged = await attachTags(db, listingId, tags);
+  if (tagged.error !== null) {
+    return fail(`${tagged.error} Your other changes were saved.`);
+  }
+
+  return updated;
+}
+
+/** How many photos one listing may carry. A product rule, not a schema one --
+ *  `listing_images.position` CHECKs 0 to 7, so raising this needs no
+ *  migration. createListing enforces it again, so the two cannot drift. */
 export const MAX_LISTING_PHOTOS = 4;
 
-/**
- * Posts a listing: the row, its photos, and the status that makes it visible.
- *
- * Four statements rather than one, because storage is not transactional and an
- * RPC could not make it so. The order is what makes a partial failure
- * survivable: the row is inserted as a `draft`, which the listings SELECT
- * policy hides from everyone but its owner, and only the final UPDATE publishes
- * it. A failure at any point before that leaves a draft rather than a live
- * listing with missing photos — which is the case `draft` was kept in
- * `listing_status` for, against the requirements doc, on purpose.
- *
- * The draft is deliberately NOT deleted on failure. Deleting it would orphan
- * the objects already in the bucket and throw away what the user typed.
- *
- * Returns the published listing, or a failure naming what went wrong and saying
- * the draft was kept.
- *
- * @param input Everything but `status`, which this function owns.
- * @param photos In display order. The first becomes the cover (`position: 0`).
- *   Anything past {@link MAX_LISTING_PHOTOS} is ignored.
- * @param tags Normalised, de-duplicated tag names. `[]` costs no round trip.
- */
+/*
+* Def: createListing
+* Desc: Posts a listing: the row, its photos, and the status that makes it
+* visible. Four statements, not one, since storage is not transactional --
+* the row inserts as a `draft`, hidden from everyone but its owner, and only
+* the final UPDATE publishes it, so a failure midway leaves a draft rather
+* than a live listing with missing photos. The draft is deliberately NOT
+* deleted on failure, or the objects already in the bucket orphan.
+* Return: the published listing, or a failure naming what went wrong and
+* saying the draft was kept.
+*/
 export async function createListing(
   db: Db,
   input: TablesInsert<"listings">,
@@ -255,15 +464,14 @@ export async function createListing(
 /** One uploaded photo, as {@link attachImages} needs it. */
 type UploadedRow = { storage_path: string; position: number; width: number; height: number };
 
-/**
- * Writes the `listing_images` rows for photos that reached the bucket.
- *
- * Separate from the upload loop because it is called twice — once on the happy
- * path and once when an upload fails partway — and a listing with no photos is
- * a real case that must not cost a round trip.
- *
- * Returns `ok(null)`, including for an empty list.
- */
+/*
+* Def: attachImages
+* Desc: Writes the `listing_images` rows for photos that reached the bucket.
+* Separate from the upload loop because it is called twice -- the happy path,
+* and once an upload fails partway -- and a listing with no photos must not
+* cost a round trip.
+* Return: ok(null), including for an empty list.
+*/
 async function attachImages(
   db: Db,
   listingId: string,

@@ -1,16 +1,8 @@
-/**
- * The one-time greeting a new account sees before the app.
- *
- * Decides whether this user is owed a welcome, shows it, then gets out of the
- * way. `welcome.ts` holds the flag and `auth.ts` sets it. Rendered over the
- * navigator rather than as a route: it is not a place in the app, so a URL would
- * put a decoration in the route table and let a deep link reach it out of
- * context. Painted the same fixed blue as the splash and boot screen, so the
- * whole first run is one continuous surface.
- *
- * Returns: a fading overlay for a newly confirmed account, and `null` for
- * everyone else - so it is safe to mount unconditionally wherever a session exists.
- */
+/*
+ * Date: 2026-10-30
+ * WelcomeOverlay: the one-time fading greeting a new account sees.
+ * Used by the root layout, rendered over the navigator rather than as a route.
+*/
 
 import { Image } from "expo-image";
 import { useEffect, useState } from "react";
@@ -54,12 +46,13 @@ interface WelcomeOverlayProps {
   name: string;
 }
 
-/**
- * Greets a newly confirmed account, once, then fades out.
- *
- * Renders nothing at all for everyone else, so it is safe to mount
- * unconditionally wherever a session exists.
- */
+/*
+* Def: WelcomeOverlay
+* Desc: Greets a newly confirmed account once, then fades out. Renders null
+* for everyone else, so it is safe to mount unconditionally wherever a session
+* exists.
+* Return: the fading overlay, or nothing.
+*/
 export function WelcomeOverlay({ userId, name }: WelcomeOverlayProps) {
   // A lazy initialiser, not an effect: it runs exactly once, which is what a
   // one-shot flag wants, and keeps setState out of an effect body where the

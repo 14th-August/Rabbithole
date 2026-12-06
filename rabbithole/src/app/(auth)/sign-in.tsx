@@ -10,11 +10,6 @@ import { Image } from "expo-image";
 import { Link, useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-
-// Not `icon.png`: that is the 1024px store icon. Rendering it at 96pt made
-// Metro ship 185 KB over the LAN on every dev reload and decode a 1024x1024
-// bitmap to fill a 96pt circle. Same artwork, sized for the job: 288px is 96pt
-// at @3x, the densest screen this renders on.
 import logo from "@/assets/images/logo-round.png";
 import { Button } from "@/components/Button";
 import { Field } from "@/components/Field";

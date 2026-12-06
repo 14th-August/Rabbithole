@@ -1,35 +1,32 @@
 # Schema
 
-The shape of the database, generated from what is actually deployed. Column
-detail lives in `src/types/database.ts`; this is the picture and the access
-rules, which no generated type carries.
+The picture and the access rules. Column detail lives in
+`src/types/database.ts`. Read from the local stack on **2026-12-05**.
 
-Verified against the live project on **2026-10-22**: every relation the `anon`
-role can reach was compared column-by-column between the deployed PostgREST
-schema and `src/types/database.ts` — 13 relations, zero mismatches.
-
-**16 tables · 3 views · 8 enums · 12 callable functions · 28 foreign keys**
-
-A seventeenth table, `private.reports`, is outside the exposed schema — written
-only through `submit_report()` and readable by nobody — so it is absent below.
+**19 tables · 5 views · 35 foreign keys**, plus `private.reports` (written only
+by `submit_report` / `report_and_block`, readable by nobody).
 
 ## Entity relationships
 
 ```mermaid
 erDiagram
     profiles ||--o{ listings : "sells"
-    profiles ||--o{ orders : "buys"
-    profiles ||--o{ reviews : "writes"
+    profiles ||--o{ orders : "buys / sells"
+    profiles ||--o{ reviews : "writes / receives"
     profiles ||--o{ saved_listings : "saves"
-    profiles ||--o{ conversations : "talks in"
-    profiles ||--o{ messages : "sends"
+    profiles ||--o{ conversations : "buyer / seller"
+    profiles ||--o{ messages : "sends / receives"
     profiles ||--o{ follows : "follows"
     profiles ||--o{ blocks : "blocks"
     profiles ||--o{ user_devices : "signs in on"
+    profiles ||--o{ notifications : "receives / acts"
+    profiles ||--o{ conversation_mutes : "mutes"
+    profiles ||--o{ message_media_cleanup : "cleans up"
 
     categories ||--o{ categories : "parent of"
     categories ||--o{ listings : "primary"
     categories ||--o{ listing_categories : "also in"
+    tags ||--o{ listing_tags : "applied"
 
     meetup_spots ||--o{ listings : "default spot"
     meetup_spots ||--o{ orders : "handoff at"
@@ -41,99 +38,79 @@ erDiagram
     listings ||--o{ conversations : "about"
     listings ||--o{ orders : "ordered as"
 
-    tags ||--o{ listing_tags : "applied"
     conversations ||--o{ messages : "contains"
+    conversations ||--o{ conversation_mutes : "muted by"
+    conversations ||--o{ notifications : "about"
     orders ||--o| reviews : "rated by"
 ```
 
-## Read through the views
+## Views
 
-| View | Cols | Why it exists |
-| --- | --- | --- |
-| `listing_summaries` | 23 | The feed in one query — embeds `seller`, `meetup_spot`, `primary_image`, `image_count`, `is_saved`. `security_invoker = on`, which is what keeps the listings policy in force and resolves `is_saved` per viewer. |
-| `my_profile` | 21 | Filtered to `auth.uid()` by the view, so no `.eq("id", …)`. |
-| `public_profiles` | 15 | Resolves `show_last_active` on the way out. `last_active_at` is null for "never active" and "hidden" alike — do not try to tell them apart. |
-
-**Never `select *` from `profiles`.** One row carries public trust signals,
-owner-only preferences and server-written counters, so the split is done with
-column grants rather than RLS. The statement is refused outright.
-
-## Rules the diagram cannot show
-
-- **The feed filters `status` itself.** The listings SELECT policy admits
-  `active`, `reserved`, `sold` *and* `expired` — a buyer holding a link to a sold
-  item should still see it. A feed that inherits that policy shows sold stock.
-- **Sort on `bumped_at`, never `created_at`.** Renewing lifts a listing without
-  backdating it. Two indexes serve the feed, one per path:
-  `listings_feed_idx (campus, status, bumped_at desc)` when a campus is chosen,
-  and `listings_recent_idx (bumped_at desc) where status = 'active'` for
-  Discover's default, which spans every campus. Predicate *order* costs nothing
-  — Postgres reorders conjuncts — but dropping `campus` is what moves the query
-  from the first index to the second.
-- **Orders are written only by RPC.** Six functions own the lifecycle; each has
-  to move the listing's status in the same transaction.
-- **Views report every column nullable.** Postgres carries no `NOT NULL`
-  information for views, so the generator is pessimistic. Narrow with
-  `viewRow` / `viewRows` in `src/lib/queries/rows.ts`.
-- **A write blocked by RLS reports no error.** An UPDATE filtered out by a USING
-  clause matches zero rows and succeeds — the row count is the only evidence.
-  That is what `requireWrite` checks.
-- **Images need no signed URL.** `listing-images` and `avatars` are public
-  buckets on purpose, so `getPublicUrl` is a local string build and a feed of
-  cards costs no extra round trips. Writes stay owner-only.
-- **Money is integer cents; time is an ISO string.** `0` means free, not
-  unpriced. Timestamps are parsed at render, never stored as `Date`.
-
-## Functions
-
-Twelve of eighteen are reachable from a client. Grants were read from the
-migrations, not inferred — two are granted in one migration and revoked in a
-later one, and the net result is what counts.
-
-| Function | Callable by | Does |
-| --- | --- | --- |
-| `is_username_available(text)` | anon + authenticated | Signup courtesy check; the insert re-validates. |
-| `request_order(uuid, payment_method)` | authenticated | Buyer asks for an item. |
-| `accept_order(uuid, uuid, timestamptz)` | authenticated | Seller accepts, names spot and time, reserves the listing. |
-| `decline_order(uuid)` | authenticated | Seller refuses; listing returns to `active`. |
-| `confirm_meetup(uuid)` | authenticated | Either side confirms the arrangement. |
-| `confirm_handoff(uuid)` | authenticated | Second call completes the order and marks the listing sold. |
-| `cancel_order(uuid)` | authenticated | Either side backs out before handoff. |
-| `renew_listing(uuid)` | authenticated | Moves `bumped_at` and `expires_at` forward. |
-| `mark_conversation_read(uuid)` | authenticated | Stamps `read_at` on the other party's messages. |
-| `submit_report(reason, text, uuid, uuid, uuid)` | authenticated | Writes into `private.reports`. |
-| `register_device(text, text)` | authenticated | Upserts the Expo push token. |
-| `delete_my_account()` | authenticated | Anonymises into a tombstone. |
-| `is_account_active(uuid)` | authenticated | RLS helper; policies are the real caller. |
-| `is_blocked_between(uuid, uuid)` | **revoked** | Granted in the RLS migration, revoked in `20261004090000`. |
-| `generate_username()` | **revoked** | Signup trigger. A VIU address is a real name, so usernames are generated. |
-| `before_user_created_viu_gate(jsonb)` | auth hook | The server-side `@my.viu.ca` gate, called by GoTrue. |
-| `expire_stale_listings()` | scheduled | The 30-day sweep. |
-| `expire_stale_orders(interval)` | scheduled | Clears orders nobody acted on. |
-
-## Enums
-
-| Enum | Values |
+| View | Use |
 | --- | --- |
-| `campus` | `nanaimo` `cowichan` `powell_river` `parksville_qualicum` |
-| `listing_status` | `draft` `active` `reserved` `sold` `removed` `expired` |
-| `listing_condition` | `new` `like_new` `good` `fair` `poor` |
-| `order_status` | `requested` `accepted` `completed` `declined` `cancelled` `expired` |
-| `payment_method` | `cash` `etransfer` |
-| `account_status` | `active` `suspended` `banned` `deleted` |
-| `report_reason` | `prohibited_item` `academic_dishonesty` `scam_or_fraud` `counterfeit` `harassment` `spam` `other` |
-| `report_status` | `open` `reviewing` `actioned` `dismissed` |
+| `listing_summaries` | The feed: seller, spot, primary image, `is_saved`. |
+| `listing_detail` | One listing's overlay. |
+| `conversation_summaries` | The inbox: other party, last message, `has_unread`, `is_muted`. Hides threads with users the viewer blocked. |
+| `my_profile` | The caller's own row. |
+| `public_profiles` | Anyone's public fields. |
+
+All `security_invoker`. Views report every column nullable; narrow with
+`viewRow` / `viewRows`. **Never `select *` from `profiles`** — column grants
+split it, and the statement is refused.
+
+## Storage
+
+| Bucket | Access |
+| --- | --- |
+| `listing-images`, `avatars` | Public read (`getPublicUrl`); owner-only writes. |
+| `message-media` | Private, JPEG only for now. Path `<conversation_id>/<file>`. Participants read through `signMessageMedia`; upload only into an open thread; an uploader can delete only media no message points to. |
+
+Removing a listing deletes its threads, so `remove_listing` queues their media
+in `message_media_cleanup`; the seller's client deletes those files through the
+Storage API (`sweepMessageMediaCleanup`). SQL can't delete storage objects.
+
+## Client-callable functions
+
+`is_username_available` (also anon) · `request_order` · `accept_order` ·
+`decline_order` · `confirm_meetup` · `confirm_handoff` · `cancel_order` ·
+`renew_listing` · `remove_listing` · `confirm_item_handoff` · `undo_item_handoff` · `mark_conversation_read` · `edit_message` · `remove_message` ·
+`mark_notifications_read` · `submit_report` · `report_and_block` ·
+`register_device` · `delete_my_account` · `is_account_active`
+
+Everything else (triggers, `is_blocked_between`, the scheduled sweeps, the VIU
+auth hook) is revoked from clients — except the trigger function
+`set_message_recipient`, which still carries a default grant.
+
+## Rules a type can't show
+
+- **Writes with side effects are RPCs.** Orders, conversations, notifications
+  and reports have no client write path; the functions above own them.
+- **A block closes threads.** `apply_block` sets `closed_at`; new messages and
+  uploads into a closed thread are refused, and the blocker's message
+  notifications from that person are deleted.
+- **Edit and remove are soft and archived.** Within 15 minutes of sending;
+  removal empties the body and sets `deleted_at` (the row stays), and every
+  original goes to `private.message_archive` first. A removed photo can't be
+  signed by anyone. Chat media is JPEG-only for now.
+- **Sold needs both sides.** `confirm_item_handoff` stamps `seller_sold_at` or
+  `buyer_received_at` on the conversation; the listing turns `sold` only once
+  both are set. `undo_item_handoff` takes back your own stamp until then.
+- **Three distinct reporters → one `account_review` notice** to the reported
+  account, actor-less so reporters stay anonymous. Dismissed reports don't count.
+- **The feed filters `status` itself** — the listings policy admits sold and
+  expired. Sort on `bumped_at`, never `created_at`.
+- **A write blocked by RLS reports no error** — zero rows is the only sign.
+  `requireWrite` checks it.
+- **Money is integer cents; time is an ISO string.**
 
 ## Keeping this true
 
-Regenerate types after every migration and diff them:
+After a migration, regenerate and diff types from `rabbithole/` (never the repo
+root):
 
 ```sh
-# from rabbithole/, never the repo root — the folder name becomes the Docker
-# project id, and the root spawns a rival stack
-npx supabase gen types typescript --linked > src/types/database.ts
+npx supabase gen types typescript --local > src/types/database.ts
 ```
 
-The Mermaid block above is hand-maintained against those types. If a migration
-adds a table or a foreign key, update it in the same change — a diagram that
-drifts is worse than no diagram, because it is believed.
+A migration that adds a table or foreign key updates the diagram in the same
+change.

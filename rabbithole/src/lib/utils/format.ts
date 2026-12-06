@@ -1,10 +1,10 @@
 /*
  * Date: 2026-10-30
- * Display formatters: price, rating, relative time, condition and campus.
- * Used by the Discover feed cards and its campus filter.
+ * Display formatters: price, rating, relative time, condition, campus, and
+ * message previews. Used by the feed cards, the inbox and the thread.
 */
 
-import type { Campus, ListingCondition } from "@/types";
+import type { Campus, ListingCondition, ListingStatus, MessagePreview } from "@/types";
 
 /*
 * Def: formatPrice
@@ -111,6 +111,28 @@ export function formatCondition(condition: ListingCondition): string {
   return CONDITION_LABELS[condition];
 }
 
+/** Labels for ListingStatus. "active" has no badge anywhere this is used --
+ *  it is the expected state, not a thing to call out. */
+const LISTING_STATUS_LABELS: Record<ListingStatus, string> = {
+  draft: "Draft",
+  active: "Active",
+  reserved: "Reserved",
+  sold: "Sold",
+  removed: "Removed",
+  expired: "Expired",
+};
+
+/*
+* Def: formatListingStatus
+* Desc: Renders a listing's lifecycle status as a label, for Uploads' own
+* badge -- Discover and Saved never show a non-active listing, so this has
+* no caller there.
+* Return: the label.
+*/
+export function formatListingStatus(status: ListingStatus): string {
+  return LISTING_STATUS_LABELS[status];
+}
+
 /** Labels for Campus. The enum member is parksville_qualicum; only the label is narrowed. */
 const CAMPUS_LABELS: Record<Campus, string> = {
   nanaimo: "Nanaimo",
@@ -128,4 +150,76 @@ const CAMPUS_LABELS: Record<Campus, string> = {
 */
 export function formatCampus(campus: Campus): string {
   return CAMPUS_LABELS[campus];
+}
+
+/*
+* Def: formatDayDivider
+* Desc: Renders a message's calendar day relative to now -- "Today",
+* "Yesterday", or a short date past that. For a thread divider inserted when
+* the day changes between two consecutive messages.
+* Return: the formatted string.
+*/
+export function formatDayDivider(iso: string, now: Date = new Date()): string {
+  const date = new Date(iso);
+  const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const daysAgo = Math.round((startOfDay(now) - startOfDay(date)) / DAY);
+
+  if (daysAgo === 0) return "Today";
+  if (daysAgo === 1) return "Yesterday";
+
+  return date.toLocaleDateString("en-CA", { month: "short", day: "numeric" });
+}
+
+/*
+* Def: formatPaymentMethods
+* Desc: Renders a listing's accepted payment methods. A CHECK constraint
+* already guarantees at least one of the two is true, so there is no
+* "neither" case to handle.
+* Return: "Cash", "E-transfer", or "Cash or e-transfer".
+*/
+export function formatPaymentMethods(acceptsCash: boolean, acceptsEtransfer: boolean): string {
+  if (acceptsCash && acceptsEtransfer) return "Cash or e-transfer";
+  return acceptsCash ? "Cash" : "E-transfer";
+}
+
+/*
+* Def: formatClockTime
+* Desc: Renders a timestamp as a time of day -- "2:14 PM". For a thread
+* divider inserted on a same-day gap too short to need a date.
+* Return: the formatted string.
+*/
+export function formatClockTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString("en-CA", {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+/*
+* Def: formatMessagePreview
+* Desc: The inbox line for a conversation's last message. A caption wins; a
+* bare attachment names its kind, since an empty body would otherwise render
+* as a blank row; a removed message says so. Notifications word theirs in SQL
+* ("Sent a photo", "Message removed") -- keep the two in step.
+* Return: the preview text, or "No messages yet" for an empty thread.
+*/
+export function formatMessagePreview(preview: MessagePreview | null): string {
+  if (preview === null) return "No messages yet";
+  if (preview.deleted_at !== null) return "Message removed";
+  if (preview.body.trim().length > 0) return preview.body;
+  if (preview.media_kind === "video") return "Video";
+  if (preview.media_kind === "image") return "Photo";
+  return "";
+}
+
+/*
+* Def: formatDuration
+* Desc: A video length as m:ss, the form every player shows.
+* Return: e.g. "0:07", "1:30".
+*/
+export function formatDuration(ms: number): string {
+  const totalSeconds = Math.round(ms / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes}:${seconds.toString().padStart(2, "0")}`;
 }

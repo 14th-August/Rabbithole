@@ -4,10 +4,8 @@
  * Reads getListingFeed and renders it as a two-column grid of listing cards.
 */
 
-import Ionicons from "@expo/vector-icons/Ionicons";
-import { Image } from "expo-image";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   FlatList,
   RefreshControl,
@@ -19,72 +17,80 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/Button";
-import { Field } from "@/components/Field";
+import { FeedSkeleton } from "@/components/FeedSkeleton";
 import { FieldError } from "@/components/FieldError";
-import { Select, type SelectOption } from "@/components/Select";
-import { usePaged } from "@/lib/hooks";
-import { getListingFeed } from "@/lib/queries/listings";
+import { FilterSheet, type CampusFilter } from "@/components/FilterSheet";
+import { ListingCard } from "@/components/ListingCard";
+import { ListingDetailSheet } from "@/components/ListingDetailSheet";
+import { ScreenHeader } from "@/components/ScreenHeader";
+import { SearchField } from "@/components/SearchField";
+import { type SelectOption } from "@/components/Select";
+import { useListingDetailOverlay, usePaged, type AsyncResult } from "@/lib/hooks";
+import { getCategories } from "@/lib/queries/categories";
+import { getListingFeed, getMaxListingPrice, type FeedSort } from "@/lib/queries/listings";
 import { BUCKETS, publicUrl } from "@/lib/queries/storage";
 import { supabase } from "@/lib/supabase";
-import { formatCampus, formatCondition, formatPrice } from "@/lib/utils";
 import { useSession } from "@/lib/verification";
-import type { Campus, ListingSummary } from "@/types";
+import type { Category, ListingSummary } from "@/types";
 
-/** Page background. Also the pinned header, so cards do not show through it. */
+/** Page background. */
 const SURFACE_PAGE = "#F7F8FA";
 
-/** Card and chip fill, against the grey page. */
-const SURFACE_CARD = "#FFFFFF";
-
-/** Sunken fill. The media box, and the skeleton's bars. */
-const SURFACE_SUNKEN = "#EFF1F5";
-
-/** Hairline. Just enough to separate a card from the page behind it. */
-const HAIRLINE = "#E2E6ED";
-
-/** Primary text. The screen title, card titles and prices. */
+/** Primary text. The empty state's heading. */
 const TEXT_PRIMARY = "#12161D";
 
 /** Secondary text. The empty state's sentence. */
 const TEXT_SECONDARY = "#4C5566";
 
-/** Tertiary text. The campus line, and an unsaved heart. */
+/** Tertiary text. The pull-to-refresh spinner. */
 const TEXT_TERTIARY = "#6B7688";
-
-/** Placeholder grey. The inert search glyph, and the no-photo glyph. */
-const PLACEHOLDER = "#9AA4B4";
-
-/** The darkened brand blue a selected tab wears. A saved heart matches it. */
-const BRAND_SELECTED = "#023b8b";
 
 /** Page gutter, doubled, plus the 16pt column gap between two cards. */
 const GRID_INSET = 64;
 
-/** The campus filter's value. "all" is the default and means no narrowing. */
-type CampusFilter = Campus | "all";
+/*
+* Def: toCategoryOptions
+* Desc: The whole two-level taxonomy as sheet rows -- each parent followed by
+* its children, which carry depth 1 so the flat list reads as a tree. Both
+* levels are selectable because listings sit on the leaves: filing is done at
+* Biology, not at Textbooks. The "All categories" entry is not here; it maps to
+* `null` rather than an id, so FilterSheet renders it itself.
+* Return: one option per category, parents in `position` order.
+*/
+function toCategoryOptions(rows: readonly Category[]): SelectOption<string>[] {
+  const parents = rows.filter((row) => row.parent_category_id === null);
 
-/** Campus order, as the Postgres enum declares it. */
-const CAMPUSES: readonly Campus[] = [
-  "nanaimo",
-  "cowichan",
-  "powell_river",
-  "parksville_qualicum",
-];
+  return parents.flatMap((parent) => [
+    { value: parent.id, label: parent.name },
+    ...rows
+      .filter((row) => row.parent_category_id === parent.id)
+      .map((child) => ({ value: child.id, label: child.name, depth: 1 })),
+  ]);
+}
 
 /*
-* The campus filter's options: an "All campuses" entry, then one per campus.
-* Labels come from formatCampus so this sheet and the card's campus line cannot
-* disagree. create.tsx keeps its own list, because that one must NOT carry the
-* "all" entry -- a listing is posted to exactly one campus.
+* Def: categoryIdsFor
+* Desc: The ids a chosen category should match. Choosing a parent has to mean
+* "this and its children" -- nothing is filed under Textbooks itself, so an
+* exact match on it returns an empty feed.
+* Return: the chosen id plus any children, or undefined for every category.
 */
-const CAMPUS_FILTER_OPTIONS: readonly SelectOption<CampusFilter>[] = [
-  { value: "all", label: "All campuses" },
-  ...CAMPUSES.map((campus) => ({ value: campus, label: formatCampus(campus) })),
-];
+function categoryIdsFor(
+  categoryId: string | null,
+  rows: readonly Category[],
+): readonly string[] | undefined {
+  if (categoryId === null) return undefined;
+
+  const children = rows
+    .filter((row) => row.parent_category_id === categoryId)
+    .map((row) => row.id);
+
+  return [categoryId, ...children];
+}
 
 /*
 * Def: Discover
-* Desc: The browse feed. Holds the campus filter, asks usePaged for a page of
+* Desc: The browse feed. Holds the four filters, asks usePaged for a page of
 * listings, and hands the result to FeedBody. Reads the session for one value,
 * the viewer id the feed hides its own listings by.
 * Return: the Discover screen.
@@ -95,6 +101,30 @@ export default function Discover() {
   const { width } = useWindowDimensions();
 
   const [campus, setCampus] = useState<CampusFilter>("all");
+  const [categoryId, setCategoryId] = useState<string | null>(null);
+
+  // Price and recency share this one slot, which is what makes them exclusive:
+  // the sheet shows them as two rows, but choosing in either writes here.
+  const [sort, setSort] = useState<FeedSort>("newest");
+
+  // Whole dollars. null is no cap at all; 0 is a real choice meaning free only.
+  const [maxPrice, setMaxPrice] = useState<number | null>(null);
+
+  // The debounced, committed query from SearchField. "" is no search at all.
+  const [search, setSearch] = useState("");
+
+  // SearchField owns its own text so keystrokes render with no lag, which
+  // means clearing `search` from out here can't reach the box the normal way
+  // -- there is no prop for it to read a reset from. Changing `key` remounts
+  // it instead, the one external way to reset a component's own local state.
+  const [searchResetKey, setSearchResetKey] = useState(0);
+
+  // null while the first read is in flight, so the sheet can tell "loading"
+  // from "none". Same shape create.tsx uses for its category Select.
+  const [categories, setCategories] = useState<AsyncResult<Category[]> | null>(null);
+
+  // The slider's ceiling, in whole dollars. null until the read lands.
+  const [priceCeiling, setPriceCeiling] = useState<number | null>(null);
 
   /* `(tabs)` renders only inside <Stack.Protected guard={isSignedIn}> in
      src/app/_layout.tsx, behind BootScreen while the stored token is read, so
@@ -103,21 +133,87 @@ export default function Discover() {
   const { session } = useSession();
   const viewerId = session?.user.id ?? null;
 
+  const overlay = useListingDetailOverlay(viewerId);
+
+  useEffect(() => {
+    let active = true;
+
+    // The whole tree, not just the top level: the sheet offers both levels
+    // because listings are filed on the leaves.
+    getCategories(supabase).then((result) => {
+      if (active) setCategories(result);
+    });
+
+    // Rounded up, so the dearest listing is reachable at the top of the slider
+    // rather than sitting a few cents past it.
+    getMaxListingPrice(supabase).then((result) => {
+      if (active) setPriceCeiling(Math.ceil((result.data ?? 0) / 100));
+    });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
   /* usePaged returns { items, isLoading, isRefreshing, isLoadingMore, error,
      hasMore, loadMore, refresh }. Listing the filters as its deps is the whole
      refetch mechanism: changing one clears items, resets hasMore and sets page
-     back to 0, and that page change is what re-runs the fetch.
+     back to 0, and that page change is what re-runs the fetch. A filter missing
+     from the deps appends its results to the previous filter's list.
      One object with explicit undefineds rather than a branch per filter, which
      was readable at one optional filter and is four cases at two. */
   const feed = usePaged(
     (page) =>
       getListingFeed(supabase, {
         page,
+        sort,
         campus: campus === "all" ? undefined : campus,
+        // Derived from the loaded tree rather than listed in the deps: a
+        // category can only be chosen from the sheet, which has no rows until
+        // the tree has landed, so this is never stale when it is non-null.
+        categoryIds: categoryIdsFor(categoryId, categories?.data ?? []),
+        // Dollars in, cents out. `?? undefined` rather than `|| undefined`:
+        // a cap of 0 is free-only and must survive the conversion.
+        maxPriceCents: maxPrice === null ? undefined : maxPrice * 100,
         excludeSellerId: viewerId ?? undefined,
+        search: search === "" ? undefined : search,
       }),
-    [campus, viewerId],
+    [campus, categoryId, sort, maxPrice, viewerId, search],
   );
+
+  const isFiltered =
+    campus !== "all" ||
+    categoryId !== null ||
+    sort !== "newest" ||
+    maxPrice !== null ||
+    search !== "";
+
+  /*
+  * Def: resetFilters
+  * Desc: Put all four sheet rows back to their defaults at once. The sheet's
+  * own Reset calls this directly -- it visually owns four rows, and
+  * shouldn't silently wipe search text the user is still looking at.
+  * Return: nothing.
+  */
+  function resetFilters() {
+    setCampus("all");
+    setCategoryId(null);
+    setSort("newest");
+    setMaxPrice(null);
+  }
+
+  /*
+  * Def: clearAllFilters
+  * Desc: The empty state's "Clear filters" button is a different promise than
+  * the sheet's Reset: it has to clear everything that could be causing zero
+  * results, search included, or pressing it leaves the page exactly as broken.
+  * Return: nothing.
+  */
+  function clearAllFilters() {
+    resetFilters();
+    setSearch("");
+    setSearchResetKey((key) => key + 1);
+  }
 
   // Never flex: 1 on a card. With numColumns={2} an odd item count leaves one
   // card alone on the last row, and flex stretches it to the full width.
@@ -125,51 +221,57 @@ export default function Discover() {
 
   return (
     <View style={styles.screen}>
-      {/* Pinned, not scrolled. Sits on the line the tab layout floats the bell
-          and the profile control on, so the three read as one header row. */}
-      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <View style={styles.titleRow}>
-          <Text style={styles.title}>Discover</Text>
-        </View>
-
+      <ScreenHeader title="Discover">
         {/* Pinned with the title: a filter you must scroll up to reach, on the
             screen whose job is filtering, is the wrong way round. */}
         <View style={styles.controls}>
-          <Select
-            // Outline to filled is how the tab bar signals selection, and it is
-            // what keeps "a filter is on" from being colour alone.
-            icon={campus === "all" ? "funnel-outline" : "funnel"}
-            options={CAMPUS_FILTER_OPTIONS}
-            value={campus}
-            onChange={setCampus}
-            label="Campus"
-            placeholder="All campuses"
+          <FilterSheet
+            campus={campus}
+            onCampusChange={setCampus}
+            categoryId={categoryId}
+            categoryOptions={toCategoryOptions(categories?.data ?? [])}
+            isLoadingCategories={categories === null}
+            // The error doubles as the empty message, the way create.tsx
+            // already channels it through Select's emptyMessage.
+            categoriesEmptyMessage={categories?.error ?? "No categories available"}
+            onCategoryChange={setCategoryId}
+            sort={sort}
+            onSortChange={setSort}
+            priceCeiling={priceCeiling}
+            maxPrice={maxPrice}
+            onMaxPriceChange={setMaxPrice}
+            onReset={resetFilters}
           />
 
-          {/* Field's style prop lands on its inner pill, not its 100%-wide
-              wrapper, so flexing it has to happen out here. */}
-          <View style={styles.searchSlot}>
-            <Field
-              placeholder="Search listings"
-              leading={
-                <Ionicons name="search" size={18} color={styles.searchGlyph.color} />
-              }
-              // Inert until search is built. `editable` blocks the keyboard;
-              // `accessible` stops a reader offering a field nobody can fill.
-              editable={false}
-              accessible={false}
-            />
-          </View>
+          <SearchField key={searchResetKey} onSearch={setSearch} />
         </View>
-      </View>
+      </ScreenHeader>
 
       <FeedBody
         feed={feed}
         campus={campus}
+        isFiltered={isFiltered}
         cardWidth={cardWidth}
         bottomInset={insets.bottom + 20}
-        onShowAll={() => setCampus("all")}
+        onReset={clearAllFilters}
         onPost={() => router.push("/create")}
+        onSelectListing={overlay.selectListing}
+      />
+
+      <ListingDetailSheet
+        key={overlay.sheetResetKey}
+        listingId={overlay.selectedListingId}
+        detail={overlay.detail?.data ?? null}
+        isLoading={overlay.selectedListingId !== null && overlay.detail === null}
+        error={overlay.detail?.error ?? null}
+        imageUrls={(overlay.detail?.data?.images ?? [])
+          .map((image) => publicUrl(supabase, BUCKETS.listingImages, image.storage_path))
+          .filter((url): url is string => url !== null)}
+        viewerId={viewerId}
+        onDismiss={overlay.dismiss}
+        onMessageSeller={overlay.handleMessageSeller}
+        isSendingMessage={overlay.isSendingMessage}
+        messageError={overlay.messageError}
       />
     </View>
   );
@@ -179,10 +281,15 @@ export default function Discover() {
 interface FeedBodyProps {
   feed: ReturnType<typeof usePaged<ListingSummary>>;
   campus: CampusFilter;
+
+  /** Whether any of the four filters is off its default. Drives the empty copy. */
+  isFiltered: boolean;
+
   cardWidth: number;
   bottomInset: number;
-  onShowAll: () => void;
+  onReset: () => void;
   onPost: () => void;
+  onSelectListing: (id: string) => void;
 }
 
 /*
@@ -197,10 +304,12 @@ interface FeedBodyProps {
 function FeedBody({
   feed,
   campus,
+  isFiltered,
   cardWidth,
   bottomInset,
-  onShowAll,
+  onReset,
   onPost,
+  onSelectListing,
 }: FeedBodyProps) {
   if (feed.isLoading) return <FeedSkeleton cardWidth={cardWidth} />;
 
@@ -222,19 +331,20 @@ function FeedBody({
   }
 
   if (feed.items.length === 0) {
-    const isFiltered = campus !== "all";
-
     return (
       <View style={styles.state}>
         <Text style={styles.stateTitle}>Nothing here yet</Text>
         <Text style={styles.stateBody}>
+          {/* Narrowed means the feed is not empty, only this view of it -- so
+              the copy must not claim the campus has nothing on it. Which filter
+              is responsible is not worth guessing at; clearing all four is. */}
           {isFiltered
-            ? "Nothing is listed on " + formatCampus(campus) + " right now."
+            ? "No listings match these filters right now."
             : "When students post textbooks and second-hand items, they will show up here."}
         </Text>
         <Button
-          label={isFiltered ? "Show all campuses" : "Post a listing"}
-          onPress={isFiltered ? onShowAll : onPost}
+          label={isFiltered ? "Clear filters" : "Post a listing"}
+          onPress={isFiltered ? onReset : onPost}
           style={styles.stateAction}
         />
       </View>
@@ -273,10 +383,13 @@ function FeedBody({
           // Redundant once the feed is narrowed -- the filter glyph already
           // says which campus you are looking at.
           showCampus={campus === "all"}
+          onPress={() => onSelectListing(item.id)}
         />
       )}
       ListEmptyComponent={
-        feed.isRefreshing ? <FeedSkeleton cardWidth={cardWidth} /> : undefined
+        feed.isRefreshing ? (
+          <FeedSkeleton cardWidth={cardWidth} inset={false} />
+        ) : undefined
       }
       onEndReached={feed.loadMore}
       onEndReachedThreshold={0.5}
@@ -292,157 +405,10 @@ function FeedBody({
   );
 }
 
-/** What one feed card renders. */
-interface ListingCardProps {
-  listing: ListingSummary;
-  /** Already resolved from `storage_path`, or `null` for a listing with no photo. */
-  imageUrl: string | null;
-  cardWidth: number;
-  showCampus: boolean;
-}
-
-/*
-* Def: ListingCard
-* Desc: One listing in the grid: its photo, a condition chip, a saved heart,
-* and the title and price along the bottom. Purely presentational -- it takes a
-* resolved URL rather than reaching for the client. Local to this file until a
-* second screen needs it, which is the Saved tab.
-* Return: the card.
-*/
-function ListingCard({ listing, imageUrl, cardWidth, showCampus }: ListingCardProps) {
-  return (
-    <View style={[styles.card, { width: cardWidth }]}>
-      <View style={styles.media}>
-        {imageUrl === null ? (
-          <View
-            style={styles.noPhoto}
-            accessibilityRole="image"
-            accessibilityLabel="No photo"
-          >
-            <Ionicons name="image-outline" size={28} color={styles.noPhotoGlyph.color} />
-          </View>
-        ) : (
-          <Image
-            source={{ uri: imageUrl }}
-            style={styles.photo}
-            contentFit="cover"
-            // Without this a recycled cell shows the previous listing's photo
-            // for a frame, which looks exactly like a bad query.
-            recyclingKey={listing.id}
-            // The title beneath names the item; the photo has no alt text a
-            // seller could have written.
-            accessible={false}
-          />
-        )}
-
-        {/* White, not brand blue: blue on a card reads as "selected". White
-            stays legible over a dark photo and a bright one alike. */}
-        <View style={styles.chip}>
-          <Text style={styles.chipLabel}>{formatCondition(listing.condition)}</Text>
-        </View>
-
-        {/* Not a button -- it has no handler yet, and twenty announced buttons
-            that do nothing is noise. Labelled only when it says something. */}
-        <View
-          style={styles.heart}
-          accessible={listing.is_saved}
-          accessibilityLabel={listing.is_saved ? "Saved" : undefined}
-        >
-          <Ionicons
-            name={listing.is_saved ? "heart" : "heart-outline"}
-            size={16}
-            color={listing.is_saved ? styles.heartSaved.color : styles.heartGlyph.color}
-          />
-        </View>
-      </View>
-
-      <View style={styles.body}>
-        {/* minHeight is two lines of 17/22, so a one-line and a two-line title
-            keep the rows beneath them aligned across the pair. */}
-        <View style={styles.titleLine}>
-          <Text numberOfLines={2} style={styles.cardTitle}>
-            {listing.title}
-          </Text>
-          {/* No flex: the title yields the space and ellipsizes instead. */}
-          <Text numberOfLines={1} style={styles.price}>
-            {formatPrice(listing.price_cents)}
-          </Text>
-        </View>
-
-        {showCampus ? (
-          <Text numberOfLines={1} style={styles.campus}>
-            {formatCampus(listing.campus)}
-          </Text>
-        ) : null}
-      </View>
-    </View>
-  );
-}
-
-/*
-* Def: FeedSkeleton
-* Desc: The loading state, shaped like the grid rather than a centred spinner.
-* Four cards in two rows, which is what fits above the fold -- a third row
-* would render off-screen and cost code for nothing. Static: the house default
-* is no animation. One label for the whole block, so a screen reader hears a
-* sentence instead of four empty cards.
-* Return: the placeholder grid.
-*/
-function FeedSkeleton({ cardWidth }: { cardWidth: number }) {
-  return (
-    <View
-      style={styles.grid}
-      accessible
-      accessibilityLabel="Loading listings"
-      accessibilityState={{ busy: true }}
-    >
-      {[0, 1].map((rowIndex) => (
-        <View key={rowIndex} style={styles.row}>
-          {[0, 1].map((columnIndex) => (
-            <View
-              key={columnIndex}
-              style={[styles.card, { width: cardWidth }]}
-              accessible={false}
-            >
-              <View style={styles.media} />
-              <View style={styles.body}>
-                <View style={styles.bar} />
-                <View style={[styles.bar, styles.barShort]} />
-              </View>
-            </View>
-          ))}
-        </View>
-      ))}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: SURFACE_PAGE,
-  },
-  header: {
-    paddingHorizontal: 24,
-    paddingBottom: 16,
-    // Opaque: the grid scrolls underneath this.
-    backgroundColor: SURFACE_PAGE,
-  },
-  titleRow: {
-    // The floating controls' height in (tabs)/_layout.tsx, so the title and the
-    // glyphs share a centre line.
-    height: 44,
-    justifyContent: "center",
-    // Clears the bell and the profile glyph: 44 per flush control. The
-    // derivation is in create.tsx, which carries the same value.
-    paddingRight: 88,
-  },
-  title: {
-    fontSize: 24,
-    lineHeight: 30,
-    fontWeight: "700",
-    letterSpacing: -0.3,
-    color: TEXT_PRIMARY,
   },
   controls: {
     flexDirection: "row",
@@ -450,18 +416,10 @@ const styles = StyleSheet.create({
     gap: 12,
     marginTop: 8,
   },
-  searchSlot: {
-    flex: 1,
-  },
   refreshSpinner: {
     // Read by RefreshControl's `tintColor` and `colors` props. Tertiary, so the
     // spinner sits as far back as the skeleton it hands over to.
     color: TEXT_TERTIARY,
-  },
-  searchGlyph: {
-    // Read by the `Ionicons` `color` prop. Placeholder grey: the glyph and the
-    // invitation beside it are one thing.
-    color: PLACEHOLDER,
   },
   grid: {
     paddingTop: 8,
@@ -470,110 +428,11 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   row: {
-    gap: 16,
-  },
-  card: {
-    backgroundColor: SURFACE_CARD,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: HAIRLINE,
-    // Clips the photo to the radius.
-    overflow: "hidden",
-  },
-  media: {
-    width: "100%",
-    // Square rather than the stored ratio: numColumns aligns a row to its
-    // tallest card, so varying ratios give ragged rows, not masonry.
-    aspectRatio: 1,
-    backgroundColor: SURFACE_SUNKEN,
-  },
-  photo: {
-    width: "100%",
-    height: "100%",
-  },
-  noPhoto: {
-    width: "100%",
-    height: "100%",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  noPhotoGlyph: {
-    // Read by the `Ionicons` `color` prop, not applied as a style.
-    color: PLACEHOLDER,
-  },
-  chip: {
-    position: "absolute",
-    top: 8,
-    left: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 999,
-    backgroundColor: SURFACE_CARD,
-  },
-  chipLabel: {
-    fontSize: 12,
-    lineHeight: 16,
-    fontWeight: "600",
-    color: TEXT_PRIMARY,
-  },
-  heart: {
-    position: "absolute",
-    top: 8,
-    right: 8,
-    alignItems: "center",
-    justifyContent: "center",
-    // Under the 44pt floor, which is legal only while this has no handler. It
-    // grows, or takes a hitSlop, the day saving works.
-    width: 28,
-    height: 28,
-    borderRadius: 999,
-    backgroundColor: SURFACE_CARD,
-  },
-  heartGlyph: {
-    // Read by the `Ionicons` `color` prop, not applied as a style.
-    color: TEXT_TERTIARY,
-  },
-  heartSaved: {
-    // Read by the `Ionicons` `color` prop. The tab bar's selected blue, so a
-    // saved card and the Saved tab agree. Not the error red.
-    color: BRAND_SELECTED,
-  },
-  body: {
-    padding: 12,
-    gap: 4,
-  },
-  titleLine: {
+    // FlatList composes columnWrapperStyle over its own {flexDirection: 'row'},
+    // so this is redundant there -- but FeedSkeleton reuses this style on a
+    // plain View, where React Native defaults to column and the cards stack.
     flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 8,
-    minHeight: 44,
-  },
-  cardTitle: {
-    flex: 1,
-    fontSize: 17,
-    lineHeight: 22,
-    fontWeight: "600",
-    color: TEXT_PRIMARY,
-  },
-  price: {
-    fontSize: 15,
-    lineHeight: 20,
-    fontWeight: "600",
-    color: TEXT_PRIMARY,
-  },
-  campus: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: "400",
-    color: TEXT_TERTIARY,
-  },
-  bar: {
-    height: 14,
-    borderRadius: 6,
-    backgroundColor: SURFACE_SUNKEN,
-  },
-  barShort: {
-    width: "60%",
+    gap: 16,
   },
   state: {
     flex: 1,
