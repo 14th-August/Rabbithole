@@ -23,7 +23,7 @@ import {
 // One literal, not concatenated: supabase-js types the select from the
 // string's literal type, and `+` widens it to plain `string`.
 const MESSAGE_COLUMNS =
-  "id, conversation_id, sender_id, recipient_id, body, created_at, read_at, media_path, media_kind, media_width, media_height, media_duration_ms";
+  "id, conversation_id, sender_id, recipient_id, body, created_at, read_at, media_path, media_kind, media_width, media_height, media_duration_ms, edited_at, deleted_at";
 
 /** A safety cap, not real pagination -- no seeded thread is anywhere close.
  *  `messages_thread_idx (conversation_id, created_at)` is the index a future
@@ -147,4 +147,41 @@ export async function markConversationRead(
 
   if (error) return fail(toMessage(error));
   return ok(data ?? 0);
+}
+
+/** Sentences for edit_message / remove_message refusals, keyed by the HINT
+ *  they raise -- the errcode alone would read as a form error. */
+const CHANGE_REFUSALS: Record<string, string> = {
+  not_yours: "You can only change your own messages.",
+  removed: "This message was already removed.",
+  not_editable: "Photos can't be edited -- remove it instead.",
+  too_late: "You can only edit or remove a message for 15 minutes after sending it.",
+  thread_closed: "This conversation is closed.",
+  invalid_body: "A message needs between 1 and 2000 characters.",
+};
+
+/*
+* Def: editMessage
+* Desc: Replaces the text of the viewer's own message via edit_message, which
+* archives the original and stamps edited_at. Text only, within 15 minutes.
+* Return: ok(null), or a failure sentence.
+*/
+export async function editMessage(db: Db, messageId: string, body: string): Promise<AsyncResult<null>> {
+  const { error } = await db.rpc("edit_message", { p_message_id: messageId, p_body: body });
+
+  if (error) return fail(CHANGE_REFUSALS[error.hint ?? ""] ?? toMessage(error));
+  return ok(null);
+}
+
+/*
+* Def: removeMessage
+* Desc: Removes the viewer's own message via remove_message: the row stays as
+* "Message removed" for both people, the original goes to a private archive.
+* Return: ok(null), or a failure sentence.
+*/
+export async function removeMessage(db: Db, messageId: string): Promise<AsyncResult<null>> {
+  const { error } = await db.rpc("remove_message", { p_message_id: messageId });
+
+  if (error) return fail(CHANGE_REFUSALS[error.hint ?? ""] ?? toMessage(error));
+  return ok(null);
 }

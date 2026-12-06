@@ -114,9 +114,8 @@ const styles = StyleSheet.create({
     // documented number either platform publishes for a row like this.
     minHeight: 72,
     paddingHorizontal: 16,
-    // Card white, the same surface a listing card wears. No border, no
-    // radius -- full width and edge to edge, not a floating card.
-    backgroundColor: "#FFFFFF",
+    // Transparent, on the inbox's white: no border, no radius, no separate
+    // white -- full width and edge to edge.
   },
   rowPressed: {
     opacity: 0.7,

@@ -17,7 +17,7 @@ import type {
 
 import { fail, ok, requireRows, toMessage } from "./errors";
 import { viewRow, viewRows } from "./rows";
-import { uploadListingImage, type ImageAsset } from "./storage";
+import { sweepMessageMediaCleanup, uploadListingImage, type ImageAsset } from "./storage";
 import { attachTags } from "./tags";
 
 /** The columns of `listings` {@link Listing} declares -- not `*`, since
@@ -304,13 +304,16 @@ export async function renewListing(db: Db, listingId: string): Promise<AsyncResu
 * Desc: Calls the remove_listing RPC. conversations has no client UPDATE or
 * DELETE policy -- every buyer's thread about this listing is deleted
 * server-side, in the same transaction as the status change, which a plain
-* client `.update()` could never do on its own.
+* client `.update()` could never do on its own. The threads' chat media is
+* queued by the RPC and swept here without waiting -- an unswept file costs
+* storage, not correctness.
 * Return: ok(null) once the listing is removed and its conversations gone.
 */
 export async function removeListing(db: Db, listingId: string): Promise<AsyncResult<null>> {
   const { error } = await db.rpc("remove_listing", { p_listing_id: listingId });
 
   if (error) return fail(toMessage(error));
+  void sweepMessageMediaCleanup(db);
   return ok(null);
 }
 

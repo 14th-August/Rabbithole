@@ -20,8 +20,9 @@ import { formatMessagePreview } from "@/lib/utils";
 import { useSession } from "@/lib/verification";
 import type { ConversationsFeedState } from "@/lib/hooks";
 
-/** Page background. */
-const SURFACE_PAGE = "#F7F8FA";
+/** Page background -- white, with the header and rows transparent over it,
+ *  as the thread screen. */
+const SURFACE_PAGE = "#FFFFFF";
 /** Secondary text. The empty state's sentence. */
 const TEXT_SECONDARY = "#4C5566";
 
@@ -167,7 +168,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     minHeight: 72,
     paddingHorizontal: 16,
-    backgroundColor: "#FFFFFF",
   },
   skeletonAvatar: {
     width: 48,

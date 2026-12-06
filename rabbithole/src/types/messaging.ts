@@ -5,6 +5,7 @@
  * 2026-10-18 scale-down, now that conversations/messages have a screen.
 */
 
+import type { ListingStatus } from "./listing";
 import type { ProfilePreview } from "./profile";
 
 /** A row of `conversations` -- the write shape. Screens read
@@ -24,6 +25,11 @@ export interface Conversation {
    *  Once set, `enforce_message_allowed()` refuses new messages into this
    *  thread -- history stays readable, the conversation does not. */
   closed_at: string | null;
+
+  /** Each side's "yes" to the handoff banner, written only by
+   *  confirm_item_handoff(). The listing is sold once both are set. */
+  seller_sold_at: string | null;
+  buyer_received_at: string | null;
 
   created_at: string;
 }
@@ -71,11 +77,21 @@ export interface Message {
    * the "Seen" indicator; on a message the viewer received, it is never shown.
    */
   read_at: string | null;
+
+  /** Set by edit_message() -- the bubble shows "Edited". */
+  edited_at: string | null;
+
+  /** Set by remove_message(). The row stays with an empty body and renders
+   *  as "Message removed"; the original is archived for moderation. */
+  deleted_at: string | null;
 }
 
 /** The last message as embedded in {@link ConversationSummary}. `read_at` is
  *  deliberately omitted -- the inbox row never needs it, only `has_unread` does. */
-export type MessagePreview = Pick<Message, "id" | "sender_id" | "body" | "media_kind" | "created_at">;
+export type MessagePreview = Pick<
+  Message,
+  "id" | "sender_id" | "body" | "media_kind" | "deleted_at" | "created_at"
+>;
 
 /** What the Messages inbox renders -- a forward declaration of the
  *  `conversation_summaries` view, the same relationship {@link ListingSummary}
@@ -85,6 +101,10 @@ export interface ConversationSummary extends Conversation {
   other_party: ProfilePreview;
 
   listing_title: string;
+
+  /** The listing's own status -- `sold` with this thread's handoff incomplete
+   *  means it sold through another buyer's thread. */
+  listing_status: ListingStatus;
 
   /** `null` for a conversation with no messages yet -- a real, seeded case. */
   last_message: MessagePreview | null;

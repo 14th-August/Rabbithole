@@ -52,6 +52,8 @@ to answer rather than a prop three callers would have to thread.
 | `MessageBox` | One conversation row in the Messages inbox — full width, edge to edge, not a bordered card. Avatar, username and last message on the left; the listing title and date on the right. UI only so far — `onPress` is accepted but unused until a thread screen exists. |
 | `ConversationMenu` | A thread's ⋮ dropdown — see details, see profile, mute, mark sold/received, report — and the report-reason step it swaps to. Presentational; the screen owns every action. |
 | `MediaViewer` | A chat photo or video full screen. Mounts its one video player only while a video is open, so a thread never holds more than one native decoder. |
+| `MessageActionSheet` | The bottom sheet a long-press on your own message opens: Edit (text only), Remove, Cancel; past 15 minutes, only a note and Cancel. Presentational. |
+| `HandoffBanner` | The thread's "Have you sold / received this item?" strip, and `HandoffStatus`, the notice at the top of the chat. Presentational; the stage comes from `handoffStage` in `lib/utils`. |
 
 ## Closed gap
 

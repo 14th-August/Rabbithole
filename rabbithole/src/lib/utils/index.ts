@@ -1,7 +1,7 @@
 /*
  * Date: 2026-11-15
  * Barrel for the pure helpers: listing validation, the display formatters,
- * and message grouping.
+ * message grouping, and the handoff stage.
  * Used by screens and components; import from "@/lib/utils", not the files in it.
 */
 
@@ -22,7 +22,16 @@ export {
   type FormattedRating,
 } from "./format";
 
+export { handoffStage, type HandoffFacts, type HandoffStage } from "./handoff";
+
 export { groupMessages, type MessageGroup } from "./messageGrouping";
+
+export {
+  MESSAGE_EDIT_WINDOW_MS,
+  canChangeMessage,
+  canEditMessage,
+  isOwnLiveMessage,
+} from "./messageActions";
 
 export {
   validateListing,

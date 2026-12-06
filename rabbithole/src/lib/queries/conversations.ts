@@ -64,15 +64,16 @@ export async function getConversations(
 
 /*
 * Def: getConversation
-* Desc: One conversation, for the thread screen's header -- the other
-* party's name/avatar and the listing title. RLS already restricts this to a
-* conversation the caller is a party to.
-* Return: the row, or a failure when it doesn't exist or isn't the caller's.
+* Desc: One conversation, for the thread screen. A missing row is data, not a
+* failure: the thread was deleted with its listing, the viewer blocked the
+* other party (the view hides it), or it was never theirs -- none of which a
+* retry fixes, unlike a network error.
+* Return: the row; null when it isn't there for this viewer; or a failure.
 */
 export async function getConversation(
   db: Db,
   conversationId: string,
-): Promise<AsyncResult<ConversationSummary>> {
+): Promise<AsyncResult<ConversationSummary | null>> {
   const { data, error } = await db
     .from("conversation_summaries")
     .select("*")
@@ -80,7 +81,7 @@ export async function getConversation(
     .maybeSingle();
 
   if (error) return fail(toMessage(error));
-  if (data === null) return fail("We couldn't find that conversation.");
+  if (data === null) return ok(null);
 
   return ok(viewRow<ConversationSummary>(data));
 }
@@ -188,5 +189,48 @@ export async function reportUser(
   });
 
   if (error) return fail(toMessage(error));
+  return ok(null);
+}
+
+/** Sentences for confirm_item_handoff's refusals, keyed by the HINT it
+ *  raises -- its errcode alone (check_violation) would read as a form error. */
+const HANDOFF_REFUSALS: Record<string, string> = {
+  already_sold: "This item has already been sold.",
+  listing_unavailable: "This listing is no longer available.",
+  thread_closed: "This conversation is closed.",
+  not_confirmed: "There's nothing to undo.",
+};
+
+/*
+* Def: confirmItemHandoff
+* Desc: Records the viewer's "yes" to the handoff banner -- sold for the
+* seller, received for the buyer. The RPC marks the listing sold once both
+* sides have confirmed, and notifies the other party.
+* Return: ok(null) once recorded, or a failure sentence.
+*/
+export async function confirmItemHandoff(
+  db: Db,
+  conversationId: string,
+): Promise<AsyncResult<null>> {
+  const { error } = await db.rpc("confirm_item_handoff", { p_conversation_id: conversationId });
+
+  if (error) return fail(HANDOFF_REFUSALS[error.hint ?? ""] ?? toMessage(error));
+  return ok(null);
+}
+
+/*
+* Def: undoItemHandoff
+* Desc: Takes back the viewer's own sold/received while the other side hasn't
+* confirmed, and withdraws the notification it sent. Refused once both sides
+* confirmed -- the sale is complete by then.
+* Return: ok(null), or a failure sentence.
+*/
+export async function undoItemHandoff(
+  db: Db,
+  conversationId: string,
+): Promise<AsyncResult<null>> {
+  const { error } = await db.rpc("undo_item_handoff", { p_conversation_id: conversationId });
+
+  if (error) return fail(HANDOFF_REFUSALS[error.hint ?? ""] ?? toMessage(error));
   return ok(null);
 }

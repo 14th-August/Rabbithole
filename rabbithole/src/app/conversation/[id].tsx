@@ -1,16 +1,14 @@
 /*
- * Date: 2026-11-15
- * Conversation -- one thread: the other party's messages, sending, and
- * mark-as-read. A root-level route, sibling of (tabs), not nested inside it
- * -- src/app/_layout.tsx declares it beside profile.tsx for the same reason:
- * nesting under (tabs) would leave the tab bar visible during a chat thread.
- * Opened from a MessageBox row in (tabs)/messages.tsx.
+ * Date: 2026-12-05
+ * Conversation -- one thread: messages, photos/videos, the ⋮ menu, and an
+ * "unavailable" state for a thread that is gone. Root-level so the tab bar hides.
+ * Opened from (tabs)/messages.tsx and from a message notification.
 */
 
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -25,14 +23,25 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { Button } from "@/components/Button";
 import { ConversationMenu } from "@/components/ConversationMenu";
+import { HandoffBanner, HandoffStatus } from "@/components/HandoffBanner";
 import { FieldError } from "@/components/FieldError";
 import { ListingDetailSheet } from "@/components/ListingDetailSheet";
 import { MediaViewer, type ViewerMedia } from "@/components/MediaViewer";
-import { useListingDetail, useSignedMediaUrls, useThread, type LocalMedia } from "@/lib/hooks";
+import { MessageActionSheet } from "@/components/MessageActionSheet";
+import {
+  useListingDetail,
+  useSignedMediaUrls,
+  useThread,
+  type AsyncResult,
+  type LocalMedia,
+} from "@/lib/hooks";
 import { pickMessageMedia } from "@/lib/media";
 import {
+  confirmItemHandoff,
   getConversation,
+  undoItemHandoff,
   muteConversation,
   reportUser,
   unmuteConversation,
@@ -41,23 +50,34 @@ import { markConversationRead } from "@/lib/queries/messages";
 import { BUCKETS, publicUrl } from "@/lib/queries/storage";
 import { supabase } from "@/lib/supabase";
 import { useSession } from "@/lib/verification";
-import { formatDuration, groupMessages, type MessageGroup } from "@/lib/utils";
+import {
+  canChangeMessage,
+  canEditMessage,
+  formatDuration,
+  groupMessages,
+  handoffStage,
+  isOwnLiveMessage,
+  type MessageGroup,
+} from "@/lib/utils";
 import type { ConversationSummary, Message, ReportReason } from "@/types";
 
-/** Brand blue. The back circle, the viewer's own bubbles, the send button --
- *  the same value as the Create tab's plus. */
+/** Brand blue. The viewer's own bubbles, the send button -- the same value
+ *  as the Create tab's plus. */
 const BRAND = "#0165F2";
 /** On brand. Glyphs and text sitting on BRAND. */
 const ON_BRAND = "#FFFFFF";
 /** Primary text. */
 const TEXT_PRIMARY = "#12161D";
+/** Secondary text. The unavailable state's sentence. */
+const TEXT_SECONDARY = "#4C5566";
 /** Tertiary text. The item name, dividers, "Seen", "Muted". */
 const TEXT_TERTIARY = "#6B7688";
-/** Card white. The header, composer and received bubbles -- surfaces over the page. */
-const SURFACE_CARD = "#FFFFFF";
-/** Input fill. The composer pill and the avatar's initial disc. */
+/** The thread's one background white. The header, banners and composer are
+ *  transparent over it, so there is a single white with no seams. */
+const SURFACE_PAGE = "#FFFFFF";
+/** Input fill. Received bubbles, skeletons and the avatar's initial disc. */
 const SURFACE_SUNKEN = "#EFF1F5";
-/** Hairline. The header's and composer's rules. */
+/** Hairline. The composer input's and a removed bubble's outline. */
 const HAIRLINE = "#E2E6ED";
 
 /** Header button tap area, matching (auth)/_layout.tsx's own dismiss button. */
@@ -69,24 +89,159 @@ const HEADER_HEIGHT = 8 + 44 + 12;
 
 /*
 * Def: Conversation
-* Desc: Fetches the conversation's header info once, reads/sends through
-* useThread, and marks the thread read on mount -- harmless to re-run, since
-* mark_conversation_read only ever flips rows still null. Also owns the ⋮
-* menu's actions: the listing card by the conversation's own listing_id, the
-* other party's profile, mute, and report -- and attachments: picking one,
-* signing the thread's media for display, and the full-screen viewer.
-* Return: the thread screen.
+* Desc: The route. Loads the conversation row first and mounts Thread only
+* once it exists, so a thread that is gone -- deleted with its listing, or
+* hidden by a block -- never fetches its messages or signs its media.
+* Return: the loading, unavailable or error state, or the thread.
 */
 export default function Conversation() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
+
+  // Bumped by "Try again". The result is stored with the key it was fetched
+  // for, so a retry shows the skeleton without clearing state in the effect.
+  const [attempt, setAttempt] = useState(0);
+  const [loaded, setLoaded] = useState<{
+    key: string;
+    result: AsyncResult<ConversationSummary | null>;
+  } | null>(null);
+  const key = `${id}:${attempt}`;
+
+  useEffect(() => {
+    let active = true;
+
+    getConversation(supabase, id).then((result) => {
+      if (active) setLoaded({ key: `${id}:${attempt}`, result });
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [id, attempt]);
+
+  const result = loaded?.key === key ? loaded.result : null;
+
+  if (result === null) {
+    return (
+      <ThreadShell>
+        <ThreadSkeleton />
+      </ThreadShell>
+    );
+  }
+
+  if (result.error !== null) {
+    return (
+      <ThreadShell>
+        <View style={styles.state}>
+          <FieldError message={result.error} />
+          <Button
+            label="Try again"
+            onPress={() => setAttempt((count) => count + 1)}
+            style={styles.stateAction}
+          />
+        </View>
+      </ThreadShell>
+    );
+  }
+
+  if (result.data === null) {
+    return (
+      <ThreadShell>
+        <View style={styles.state}>
+          <Text style={styles.stateTitle}>This conversation is no longer available.</Text>
+          <Text style={styles.stateBody}>
+            {"It may have been deleted, or you've blocked this person."}
+          </Text>
+          <Button label="Back to messages" onPress={() => router.back()} style={styles.stateAction} />
+        </View>
+      </ThreadShell>
+    );
+  }
+
+  return <Thread conversation={result.data} />;
+}
+
+/*
+* Def: BackButton
+* Desc: The blue back chevron -- the same in the thread's header and in the
+* shell the other states use.
+* Return: the button.
+*/
+function BackButton() {
+  const router = useRouter();
+
+  return (
+    <Pressable
+      onPress={() => router.back()}
+      accessibilityRole="button"
+      accessibilityLabel="Go back"
+      hitSlop={TAP_AREA}
+      style={styles.back}
+    >
+      <Ionicons name="chevron-back" size={24} color={styles.backIcon.color} />
+    </Pressable>
+  );
+}
+
+/*
+* Def: ThreadShell
+* Desc: The header with only the back button, over whatever state is showing,
+* so loading, error and unavailable all keep a way out.
+* Return: the shell around `children`.
+*/
+function ThreadShell({ children }: { children: ReactNode }) {
+  const insets = useSafeAreaInsets();
+
+  return (
+    <View style={styles.screen}>
+      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
+        <BackButton />
+      </View>
+      {children}
+    </View>
+  );
+}
+
+/*
+* Def: ThreadSkeleton
+* Desc: Bubble-shaped placeholders, alternating sides like a real thread, while
+* the conversation row loads.
+* Return: the placeholders.
+*/
+function ThreadSkeleton() {
+  return (
+    <View
+      style={styles.skeleton}
+      accessible
+      accessibilityLabel="Loading conversation"
+      accessibilityState={{ busy: true }}
+    >
+      {[false, true, false, true].map((isOwn, index) => (
+        <View
+          key={index}
+          style={[styles.skeletonBubble, isOwn ? styles.skeletonBubbleOwn : null]}
+        />
+      ))}
+    </View>
+  );
+}
+
+/*
+* Def: Thread
+* Desc: The thread itself, for a conversation known to exist. Reads and sends
+* through useThread, marks the thread read on mount, and owns the ⋮ menu's
+* actions and attachments: picking, signing for display, and the viewer.
+* Return: the thread screen.
+*/
+function Thread({ conversation }: { conversation: ConversationSummary }) {
+  const id = conversation.id;
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { session } = useSession();
   const viewerId = session?.user.id ?? null;
 
-  const [conversation, setConversation] = useState<ConversationSummary | null>(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [isMuted, setIsMuted] = useState(false);
+  const [isMuted, setIsMuted] = useState(conversation.is_muted);
   const [isReporting, setIsReporting] = useState(false);
   const [reportError, setReportError] = useState<string | null>(null);
 
@@ -97,26 +252,33 @@ export default function Conversation() {
   const [viewerMedia, setViewerMedia] = useState<ViewerMedia | null>(null);
   const [isPicking, setIsPicking] = useState(false);
 
-  useEffect(() => {
-    let active = true;
+  // The handoff fields, seeded from the row and stamped locally on confirm --
+  // the row itself isn't refetched (conversations isn't on Realtime).
+  const [handoff, setHandoff] = useState({
+    seller_sold_at: conversation.seller_sold_at,
+    buyer_received_at: conversation.buyer_received_at,
+    listing_status: conversation.listing_status,
+  });
+  const [isConfirming, setIsConfirming] = useState(false);
+  // "Not yet". Local, so reopening the thread asks again.
+  const [isBannerHidden, setIsBannerHidden] = useState(false);
 
-    getConversation(supabase, id).then((result) => {
-      if (active && result.data !== null) {
-        setConversation(result.data);
-        setIsMuted(result.data.is_muted);
-      }
-    });
-
-    return () => {
-      active = false;
-    };
-  }, [id]);
+  // The long-press sheet's target. Edit/expiry are decided when it opens --
+  // Date.now() belongs in an event, not in render.
+  const [action, setAction] = useState<{
+    message: Message;
+    canEdit: boolean;
+    isExpired: boolean;
+  } | null>(null);
+  const [isRemovingMessage, setIsRemovingMessage] = useState(false);
+  // The message the composer is editing, or null when composing.
+  const [editing, setEditing] = useState<{ id: string; body: string } | null>(null);
 
   useEffect(() => {
     markConversationRead(supabase, id);
   }, [id]);
 
-  const thread = useThread(supabase, id, viewerId, conversation?.other_party.id ?? null);
+  const thread = useThread(supabase, id, viewerId, conversation.other_party.id);
   const groups = groupMessages(thread.messages);
 
   const lastOwnMessage = [...thread.messages].reverse().find((m) => m.sender_id === viewerId);
@@ -126,28 +288,88 @@ export default function Conversation() {
 
   // The sender's own media shows from the local file, so only the rest is
   // signed.
-  const signedUrls = useSignedMediaUrls(
+  const signed = useSignedMediaUrls(
     thread.messages
-      .filter((m) => m.media_path !== null && thread.localMedia[m.id] === undefined)
+      .filter(
+        (m) => m.media_path !== null && m.deleted_at === null && thread.localMedia[m.id] === undefined,
+      )
       .map((m) => m.media_path as string),
   );
 
   /*
   * Def: mediaFor
   * Desc: What a media bubble shows: the local file and upload state when this
-  * session sent it, otherwise the signed URL once it has arrived.
+  * session sent it, otherwise the signed URL once it has arrived, or a
+  * failed load.
   * Return: the bubble's media, or null for a text message.
   */
   function mediaFor(message: Message): BubbleMedia | null {
-    if (message.media_kind === null) return null;
+    if (message.media_kind === null || message.deleted_at !== null) return null;
 
     const local = thread.localMedia[message.id];
     if (local !== undefined) {
-      return { kind: message.media_kind, uri: local.asset.uri, local };
+      return { kind: message.media_kind, uri: local.asset.uri, local, loadFailed: false };
     }
 
-    const uri = message.media_path !== null ? (signedUrls[message.media_path] ?? null) : null;
-    return { kind: message.media_kind, uri, local: null };
+    const path = message.media_path;
+    const loadFailed = path !== null && signed.failed[path] === true;
+    const uri = path !== null && !loadFailed ? (signed.urls[path] ?? null) : null;
+    return { kind: message.media_kind, uri, local: null, loadFailed };
+  }
+
+  /*
+  * Def: longPressFor
+  * Desc: The long-press handler for a bubble, or undefined where the sheet
+  * doesn't apply: someone else's message, a removed one, or media still
+  * uploading or failed (the tile's own retry prompt owns that).
+  * Return: the handler, or undefined.
+  */
+  function longPressFor(message: Message): ((message: Message) => void) | undefined {
+    if (!isOwnLiveMessage(message, viewerId)) return undefined;
+    const local = thread.localMedia[message.id];
+    if (local !== undefined && local.status !== "sent") return undefined;
+
+    return (target) => {
+      const now = Date.now();
+      setAction({
+        message: target,
+        canEdit: canEditMessage(target, viewerId, now),
+        isExpired: !canChangeMessage(target, viewerId, now),
+      });
+    };
+  }
+
+  /*
+  * Def: handleRemoveMessage
+  * Desc: Removes the sheet's message; the bubble turns into "Message removed"
+  * at once and reverts if the server refuses.
+  * Return: nothing.
+  */
+  async function handleRemoveMessage() {
+    if (action === null) return;
+
+    setIsRemovingMessage(true);
+    const error = await thread.removeMessage(action.message.id);
+    setIsRemovingMessage(false);
+    setAction(null);
+
+    if (error !== null) Alert.alert("Couldn't remove that message", error);
+  }
+
+  /*
+  * Def: handleSubmitEdit
+  * Desc: Sends the composer's text as the edit. An unchanged text just leaves
+  * edit mode -- an "Edited" label on an identical message would mislead.
+  * Return: nothing.
+  */
+  async function handleSubmitEdit(body: string) {
+    if (editing === null) return;
+    const target = editing;
+    setEditing(null);
+    if (body.trim() === target.body.trim()) return;
+
+    const error = await thread.editMessage(target.id, body);
+    if (error !== null) Alert.alert("Couldn't edit that message", error);
   }
 
   /*
@@ -172,11 +394,15 @@ export default function Conversation() {
 
   /*
   * Def: handleMediaPress
-  * Desc: A failed bubble offers retry or remove; any other opens the viewer
-  * once there is something to show.
+  * Desc: A failed send offers retry or remove, a failed load re-signs, and
+  * any other opens the viewer once there is something to show.
   * Return: nothing.
   */
   function handleMediaPress(message: Message, media: BubbleMedia) {
+    if (media.loadFailed && message.media_path !== null) {
+      signed.retry(message.media_path);
+      return;
+    }
     if (media.local?.status === "failed") {
       Alert.alert("Not sent", media.local.error ?? "That didn't send.", [
         { text: "Remove", style: "destructive", onPress: () => thread.discardMedia(message.id) },
@@ -189,11 +415,13 @@ export default function Conversation() {
     }
   }
 
-  const otherAvatarUrl =
-    conversation === null
-      ? null
-      : publicUrl(supabase, BUCKETS.avatars, conversation.other_party.avatar_path);
-  const otherInitial = conversation?.other_party.username.trim().charAt(0).toUpperCase() ?? "";
+  const otherAvatarUrl = publicUrl(supabase, BUCKETS.avatars, conversation.other_party.avatar_path);
+  const otherInitial = conversation.other_party.username.trim().charAt(0).toUpperCase();
+
+  const isSeller = conversation.seller_id === viewerId;
+  const stage = handoffStage({ ...handoff, closed_at: conversation.closed_at }, isSeller);
+  // The banner and the menu item both offer "yes" only while it's the viewer's turn.
+  const canConfirm = stage === "ask" || stage === "theyConfirmed";
 
   /*
   * Def: handleSeeDetails
@@ -203,7 +431,7 @@ export default function Conversation() {
   */
   function handleSeeDetails() {
     setIsMenuOpen(false);
-    if (conversation !== null) setDetailListingId(conversation.listing_id);
+    setDetailListingId(conversation.listing_id);
   }
 
   /*
@@ -213,7 +441,7 @@ export default function Conversation() {
   */
   function handleSeeProfile() {
     setIsMenuOpen(false);
-    if (conversation !== null) router.push({ pathname: "/user/[id]", params: { id: conversation.other_party.id } });
+    router.push({ pathname: "/user/[id]", params: { id: conversation.other_party.id } });
   }
 
   /*
@@ -240,14 +468,85 @@ export default function Conversation() {
   }
 
   /*
-  * Def: handleMarkSold
-  * Desc: A placeholder until the sold/received flow and its edge cases are
-  * designed.
+  * Def: handleConfirmHandoff
+  * Desc: Asks first -- a confirmation can't be undone -- then records it.
+  * Shared by the banner's Yes and the menu's Mark as sold / received.
   * Return: nothing.
   */
-  function handleMarkSold() {
+  function handleConfirmHandoff() {
     setIsMenuOpen(false);
-    Alert.alert("Coming soon", "Marking an item sold or received isn't available yet.");
+    const other = conversation.other_party.username;
+
+    Alert.alert(
+      isSeller ? "Mark this item sold?" : "Mark this item received?",
+      `The listing is marked sold once ${other} confirms too. Until then you can undo this from the ⋮ menu.`,
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Confirm", onPress: () => void submitHandoff() },
+      ],
+    );
+  }
+
+  /*
+  * Def: handleUndoHandoff
+  * Desc: Takes back the viewer's sold/received after a confirm alert, while
+  * the other side still hasn't confirmed; clears the local stamp on success.
+  * Return: nothing.
+  */
+  function handleUndoHandoff() {
+    setIsMenuOpen(false);
+
+    Alert.alert(
+      isSeller ? "Undo marking this sold?" : "Undo marking this received?",
+      `${conversation.other_party.username} will no longer see that you confirmed.`,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Undo",
+          style: "destructive",
+          onPress: async () => {
+            const result = await undoItemHandoff(supabase, id);
+            if (result.error !== null) {
+              Alert.alert("Couldn't undo", result.error);
+              return;
+            }
+            setHandoff((previous) =>
+              isSeller
+                ? { ...previous, seller_sold_at: null }
+                : { ...previous, buyer_received_at: null },
+            );
+            // The question comes back, so let the pills show again.
+            setIsBannerHidden(false);
+          },
+        },
+      ],
+    );
+  }
+
+  /*
+  * Def: submitHandoff
+  * Desc: Calls confirm_item_handoff and stamps the viewer's side locally on
+  * success; with both sides in, the listing is now sold.
+  * Return: nothing.
+  */
+  async function submitHandoff() {
+    setIsConfirming(true);
+    const result = await confirmItemHandoff(supabase, id);
+    setIsConfirming(false);
+
+    if (result.error !== null) {
+      Alert.alert("Couldn't confirm", result.error);
+      return;
+    }
+
+    const now = new Date().toISOString();
+    setHandoff((previous) => {
+      const next = isSeller
+        ? { ...previous, seller_sold_at: previous.seller_sold_at ?? now }
+        : { ...previous, buyer_received_at: previous.buyer_received_at ?? now };
+      const isComplete = next.seller_sold_at !== null && next.buyer_received_at !== null;
+      return isComplete ? { ...next, listing_status: "sold" as const } : next;
+    });
   }
 
   /*
@@ -258,8 +557,6 @@ export default function Conversation() {
   * Return: nothing.
   */
   async function handleReport(reason: ReportReason) {
-    if (conversation === null) return;
-
     setIsReporting(true);
     setReportError(null);
     const result = await reportUser(supabase, conversation.other_party.id, reason);
@@ -280,29 +577,20 @@ export default function Conversation() {
     // keyboard, so a view with no `behavior` at all stays under it.
     <KeyboardAvoidingView style={styles.screen} behavior="padding">
       <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <Pressable
-          onPress={() => router.back()}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-          hitSlop={TAP_AREA}
-          style={styles.back}
-        >
-          <Ionicons name="chevron-back" size={24} color={styles.backIcon.color} />
-        </Pressable>
+        <BackButton />
 
         <View style={styles.headerText}>
           <Text numberOfLines={1} style={styles.headerUsername}>
-            {conversation?.other_party.username ?? " "}
+            {conversation.other_party.username}
           </Text>
           <Text numberOfLines={1} style={styles.headerListing}>
-            {conversation?.listing_title ?? " "}
+            {conversation.listing_title}
             {isMuted ? " · Muted" : ""}
           </Text>
         </View>
 
         <Pressable
           onPress={() => setIsMenuOpen(true)}
-          disabled={conversation === null}
           accessibilityRole="button"
           accessibilityLabel="Conversation options"
           hitSlop={TAP_AREA}
@@ -311,6 +599,12 @@ export default function Conversation() {
           <Ionicons name="ellipsis-vertical" size={22} color={styles.optionsIcon.color} />
         </Pressable>
       </View>
+
+      <HandoffStatus
+        stage={stage}
+        isSeller={isSeller}
+        otherUsername={conversation.other_party.username}
+      />
 
       {thread.error !== null ? (
         <View style={styles.errorBanner}>
@@ -333,13 +627,31 @@ export default function Conversation() {
             initial={otherInitial}
             media={mediaFor(item.message)}
             onMediaPress={handleMediaPress}
+            onMediaLoadError={(message) => {
+              if (message.media_path !== null) signed.markFailed(message.media_path);
+            }}
+            onLongPress={longPressFor(item.message)}
           />
         )}
         onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
       />
 
+      {canConfirm && !isBannerHidden ? (
+        <HandoffBanner
+          isSeller={isSeller}
+          onConfirm={handleConfirmHandoff}
+          onDismiss={() => setIsBannerHidden(true)}
+          isConfirming={isConfirming}
+        />
+      ) : null}
+
       <Composer
-        onSend={thread.send}
+        // Remounts into and out of edit mode, so the text starts from the
+        // message being edited rather than whatever was half-typed.
+        key={editing?.id ?? "compose"}
+        editingBody={editing?.body ?? null}
+        onCancelEdit={() => setEditing(null)}
+        onSend={editing !== null ? handleSubmitEdit : thread.send}
         isSending={thread.isSending}
         error={thread.sendError}
         onClearError={thread.clearSendError}
@@ -351,13 +663,14 @@ export default function Conversation() {
       <ConversationMenu
         visible={isMenuOpen}
         top={insets.top + HEADER_HEIGHT}
-        otherUsername={conversation?.other_party.username ?? ""}
+        otherUsername={conversation.other_party.username}
         isMuted={isMuted}
-        isSeller={conversation !== null && conversation.seller_id === viewerId}
+        isSeller={isSeller}
         onSeeDetails={handleSeeDetails}
         onSeeProfile={handleSeeProfile}
         onToggleMute={handleToggleMute}
-        onMarkSold={handleMarkSold}
+        onMarkSold={canConfirm ? handleConfirmHandoff : undefined}
+        onUndoHandoff={stage === "waiting" ? handleUndoHandoff : undefined}
         onReport={handleReport}
         isReporting={isReporting}
         reportError={reportError}
@@ -380,6 +693,19 @@ export default function Conversation() {
       />
 
       <MediaViewer media={viewerMedia} onDismiss={() => setViewerMedia(null)} />
+
+      <MessageActionSheet
+        visible={action !== null}
+        canEdit={action?.canEdit ?? false}
+        isExpired={action?.isExpired ?? false}
+        onEdit={() => {
+          if (action !== null) setEditing({ id: action.message.id, body: action.message.body });
+          setAction(null);
+        }}
+        onRemove={handleRemoveMessage}
+        onDismiss={() => setAction(null)}
+        isRemoving={isRemovingMessage}
+      />
     </KeyboardAvoidingView>
   );
 }
@@ -397,6 +723,9 @@ interface BubbleProps {
   /** Null for a text message. */
   media: BubbleMedia | null;
   onMediaPress: (message: Message, media: BubbleMedia) => void;
+  onMediaLoadError: (message: Message) => void;
+  /** Opens the edit/remove sheet. Undefined for messages it doesn't apply to. */
+  onLongPress?: (message: Message) => void;
 }
 
 /** What a media bubble renders. A view model -- camelCase, never a row. */
@@ -406,6 +735,8 @@ interface BubbleMedia {
   uri: string | null;
   /** Set only for media this session sent. */
   local: LocalMedia | null;
+  /** The URL wouldn't sign or wouldn't load; the tile offers a retry. */
+  loadFailed: boolean;
 }
 
 /** Media bubble width; the height follows the stored aspect ratio. */
@@ -434,8 +765,13 @@ function Bubble({
   initial,
   media,
   onMediaPress,
+  onMediaLoadError,
+  onLongPress,
 }: BubbleProps) {
   const { message, isGroupStart, isGroupEnd } = group;
+  const isRemoved = message.deleted_at !== null;
+  const isEdited = message.edited_at !== null && !isRemoved;
+  const meta = [isEdited ? "Edited" : null, isSeen ? "Seen" : null].filter(Boolean).join(" · ");
 
   return (
     <View>
@@ -469,20 +805,39 @@ function Bubble({
           )
         ) : null}
 
-        {media !== null ? (
-          <MediaTile message={message} media={media} onPress={onMediaPress} />
+        {isRemoved ? (
+          <View style={[styles.bubble, styles.bubbleRemoved]}>
+            <Text style={styles.bubbleTextRemoved}>Message removed</Text>
+          </View>
         ) : null}
 
-        {message.body.trim().length > 0 ? (
-          <View style={[styles.bubble, isOwn ? styles.bubbleOwn : styles.bubbleOther]}>
+        {!isRemoved && media !== null ? (
+          <MediaTile
+            message={message}
+            media={media}
+            onPress={onMediaPress}
+            onLoadError={onMediaLoadError}
+            onLongPress={onLongPress}
+          />
+        ) : null}
+
+        {!isRemoved && message.body.trim().length > 0 ? (
+          <Pressable
+            onLongPress={onLongPress !== undefined ? () => onLongPress(message) : undefined}
+            disabled={onLongPress === undefined}
+            accessibilityHint={onLongPress !== undefined ? "Double tap and hold for options" : undefined}
+            style={[styles.bubble, isOwn ? styles.bubbleOwn : styles.bubbleOther]}
+          >
             <Text style={isOwn ? styles.bubbleTextOwn : styles.bubbleTextOther}>
               {message.body}
             </Text>
-          </View>
+          </Pressable>
         ) : null}
       </View>
 
-      {isSeen ? <Text style={styles.seen}>Seen</Text> : null}
+      {meta !== "" ? (
+        <Text style={[styles.seen, isOwn ? null : styles.metaOther]}>{meta}</Text>
+      ) : null}
     </View>
   );
 }
@@ -500,10 +855,14 @@ function MediaTile({
   message,
   media,
   onPress,
+  onLoadError,
+  onLongPress,
 }: {
   message: Message;
   media: BubbleMedia;
   onPress: (message: Message, media: BubbleMedia) => void;
+  onLoadError: (message: Message) => void;
+  onLongPress?: (message: Message) => void;
 }) {
   const ratio =
     message.media_width !== null && message.media_height !== null && message.media_width > 0
@@ -511,14 +870,21 @@ function MediaTile({
       : 1;
   const height = Math.min(MEDIA_MAX_HEIGHT, Math.max(MEDIA_MIN_HEIGHT, MEDIA_WIDTH * ratio));
 
-  const status = media.local?.status ?? "sent";
+  const status = media.loadFailed ? "loadFailed" : (media.local?.status ?? "sent");
   const kindLabel = media.kind === "video" ? "Video" : "Photo";
   const label =
-    status === "uploading" ? `${kindLabel}, sending` : status === "failed" ? `${kindLabel}, not sent. Double tap for options` : kindLabel;
+    status === "uploading"
+      ? `${kindLabel}, sending`
+      : status === "failed"
+        ? `${kindLabel}, not sent. Double tap for options`
+        : status === "loadFailed"
+          ? `${kindLabel}, couldn't load. Double tap to retry`
+          : kindLabel;
 
   return (
     <Pressable
       onPress={() => onPress(message, media)}
+      onLongPress={onLongPress !== undefined ? () => onLongPress(message) : undefined}
       accessibilityRole={media.kind === "image" ? "imagebutton" : "button"}
       accessibilityLabel={label}
       accessibilityState={{ busy: status === "uploading" }}
@@ -528,6 +894,7 @@ function MediaTile({
       {media.kind === "image" && media.uri !== null ? (
         <Image
           source={{ uri: media.uri, cacheKey: message.media_path ?? undefined }}
+          onError={() => onLoadError(message)}
           style={styles.mediaImage}
           contentFit="cover"
           accessible={false}
@@ -558,12 +925,22 @@ function MediaTile({
           <Text style={styles.mediaOverlayText}>Not sent · Tap for options</Text>
         </View>
       ) : null}
+
+      {status === "loadFailed" ? (
+        <View style={styles.mediaOverlay}>
+          <Ionicons name="refresh" size={28} color={styles.mediaOverlayText.color} />
+          <Text style={styles.mediaOverlayText}>{"Couldn't load · Tap to retry"}</Text>
+        </View>
+      ) : null}
     </Pressable>
   );
 }
 
 /** What {@link Composer} needs from the thread screen. */
 interface ComposerProps {
+  /** The text of the message being edited, or null when composing. */
+  editingBody: string | null;
+  onCancelEdit: () => void;
   onSend: (body: string) => void;
   isSending: boolean;
   error: string | null;
@@ -587,6 +964,8 @@ interface ComposerProps {
 * Return: the input bar.
 */
 function Composer({
+  editingBody,
+  onCancelEdit,
   onSend,
   isSending,
   error,
@@ -595,7 +974,8 @@ function Composer({
   onAttach,
   isPicking,
 }: ComposerProps) {
-  const [body, setBody] = useState("");
+  const [body, setBody] = useState(editingBody ?? "");
+  const isEditing = editingBody !== null;
   const hasText = body.trim().length > 0;
 
   // insets.bottom clears the home indicator at rest, but KeyboardAvoidingView
@@ -637,12 +1017,29 @@ function Composer({
         </Pressable>
       ) : null}
 
+      {isEditing ? (
+        <View style={styles.editingBar}>
+          <Ionicons name="create-outline" size={16} color={styles.editingLabel.color} />
+          <Text style={styles.editingLabel}>Editing message</Text>
+          <Pressable
+            onPress={onCancelEdit}
+            accessibilityRole="button"
+            accessibilityLabel="Cancel editing"
+            hitSlop={TAP_AREA}
+            style={styles.editingCancel}
+          >
+            <Ionicons name="close" size={18} color={styles.editingLabel.color} />
+          </Pressable>
+        </View>
+      ) : null}
+
       <View style={styles.composerRow}>
         <View style={styles.composerPill}>
           <TextInput
             value={body}
             onChangeText={setBody}
-            placeholder="Message..."
+            autoFocus={isEditing}
+            placeholder="Send a message"
             placeholderTextColor={styles.composerPlaceholder.color}
             multiline
             // Without this, react-native-web's multiline TextInput falls back
@@ -658,29 +1055,36 @@ function Composer({
               onPress={handleSend}
               disabled={isSending}
               accessibilityRole="button"
-              accessibilityLabel="Send"
+              accessibilityLabel={isEditing ? "Save edit" : "Send"}
               accessibilityState={{ disabled: isSending }}
               style={styles.sendButton}
             >
-              <Ionicons name="send" size={16} color={styles.sendIcon.color} />
+              <Ionicons
+                name={isEditing ? "checkmark" : "send"}
+                size={isEditing ? 20 : 16}
+                color={styles.sendIcon.color}
+              />
             </Pressable>
           ) : null}
         </View>
 
-        <Pressable
-          onPress={onAttach}
-          disabled={isPicking}
-          accessibilityRole="button"
-          accessibilityLabel="Send a photo or video"
-          accessibilityState={{ busy: isPicking }}
-          style={styles.attachButton}
-        >
-          {isPicking ? (
-            <ActivityIndicator color={styles.attachIcon.color} />
-          ) : (
-            <Ionicons name="images-outline" size={22} color={styles.attachIcon.color} />
-          )}
-        </Pressable>
+        {/* An edit is text only. */}
+        {!isEditing ? (
+          <Pressable
+            onPress={onAttach}
+            disabled={isPicking}
+            accessibilityRole="button"
+            accessibilityLabel="Send a photo"
+            accessibilityState={{ busy: isPicking }}
+            style={styles.attachButton}
+          >
+            {isPicking ? (
+              <ActivityIndicator color={styles.attachIcon.color} />
+            ) : (
+              <Ionicons name="images-outline" size={22} color={styles.attachIcon.color} />
+            )}
+          </Pressable>
+        ) : null}
       </View>
     </View>
   );
@@ -689,8 +1093,45 @@ function Composer({
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    // Page background.
-    backgroundColor: "#F7F8FA",
+    backgroundColor: SURFACE_PAGE,
+  },
+  state: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 24,
+    gap: 8,
+  },
+  stateTitle: {
+    textAlign: "center",
+    fontSize: 17,
+    lineHeight: 22,
+    fontWeight: "600",
+    color: TEXT_PRIMARY,
+  },
+  stateBody: {
+    textAlign: "center",
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: "400",
+    color: TEXT_SECONDARY,
+  },
+  stateAction: {
+    marginTop: 16,
+  },
+  skeleton: {
+    padding: 16,
+    gap: 12,
+  },
+  skeletonBubble: {
+    width: "55%",
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: SURFACE_SUNKEN,
+  },
+  skeletonBubbleOwn: {
+    alignSelf: "flex-end",
+    width: "40%",
   },
   header: {
     flexDirection: "row",
@@ -698,22 +1139,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingBottom: 12,
     gap: 12,
-    // Card white -- the header is a surface over the page, like every other
-    // pinned header in the app.
-    backgroundColor: SURFACE_CARD,
-    borderBottomWidth: 1,
-    borderBottomColor: HAIRLINE,
+    // Transparent and unruled: the header sits on the same white as the
+    // thread, at the same size it always had.
   },
   back: {
     width: 44,
     height: 44,
-    borderRadius: 999,
+    // Flush with the page gutter, as ScreenHeader's -- the glyph is the edge.
+    marginLeft: -10,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: BRAND,
   },
   backIcon: {
-    color: ON_BRAND,
+    // Brand, selected -- the same blue as a selected tab, on every back button.
+    color: "#023b8b",
   },
   headerText: {
     flex: 1,
@@ -740,11 +1179,11 @@ const styles = StyleSheet.create({
     marginRight: -12,
   },
   optionsIcon: {
-    color: TEXT_PRIMARY,
+    // Brand, selected -- the same blue as the back chevron and a selected tab.
+    color: "#023b8b",
   },
   errorBanner: {
     paddingTop: 8,
-    backgroundColor: SURFACE_CARD,
   },
   list: {
     flex: 1,
@@ -813,9 +1252,8 @@ const styles = StyleSheet.create({
     backgroundColor: BRAND,
   },
   bubbleOther: {
-    // Card white -- a surface against the page's grey, the same contrast a
-    // listing card wears.
-    backgroundColor: SURFACE_CARD,
+    // Input fill: white on the white page would vanish.
+    backgroundColor: SURFACE_SUNKEN,
   },
   bubbleTextOwn: {
     fontSize: 16,
@@ -829,6 +1267,42 @@ const styles = StyleSheet.create({
     fontWeight: "400",
     color: TEXT_PRIMARY,
   },
+  bubbleRemoved: {
+    borderWidth: 1,
+    borderColor: HAIRLINE,
+  },
+  bubbleTextRemoved: {
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: "400",
+    fontStyle: "italic",
+    color: TEXT_TERTIARY,
+  },
+  metaOther: {
+    textAlign: "left",
+    // Past the 28pt avatar column and its 8pt gap, under the bubble.
+    marginLeft: 36,
+  },
+  editingBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 8,
+    paddingBottom: 8,
+  },
+  editingLabel: {
+    flex: 1,
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: "500",
+    color: TEXT_TERTIARY,
+  },
+  editingCancel: {
+    width: 28,
+    height: 28,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   seen: {
     textAlign: "right",
     fontSize: 12,
@@ -838,11 +1312,10 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   composerWrap: {
-    paddingHorizontal: 16,
+    // The design reference's 12pt edge inset; no band or rule -- the composer
+    // sits on the page, under the handoff pills when they show.
+    paddingHorizontal: 12,
     paddingTop: 8,
-    backgroundColor: SURFACE_CARD,
-    borderTopWidth: 1,
-    borderTopColor: HAIRLINE,
   },
   composerError: {
     marginBottom: 4,
@@ -854,15 +1327,17 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   attachButton: {
-    width: 44,
-    height: 44,
+    // The reference's 48pt circle, level with the 48pt input.
+    width: 48,
+    height: 48,
     borderRadius: 999,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: SURFACE_SUNKEN,
+    // Brand, selected -- the back chevron's blue.
+    backgroundColor: "#023b8b",
   },
   attachIcon: {
-    color: BRAND,
+    color: ON_BRAND,
   },
   mediaTile: {
     width: MEDIA_WIDTH,
@@ -915,23 +1390,22 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "flex-end",
     gap: 8,
-    // Field's own geometry: the sunken fill, a pill, grows downward.
-    minHeight: 44,
+    // The design reference: a white, outlined pill, 48pt at rest.
+    minHeight: 48,
     maxHeight: 112,
-    paddingLeft: 16,
+    paddingLeft: 20,
     // Less than the left side -- the button should sit close to the pill's
     // own edge, not centered in the same 16pt gutter the text gets.
     paddingRight: 6,
-    // Shorter than before (was 10): the content band between top/bottom
-    // padding now has to hold the 36pt send button without clipping it or
-    // growing minHeight past 44.
+    // 4 + 38pt send button + 4 = 46, inside the 1pt border on each side.
     paddingVertical: 4,
     borderRadius: 999,
-    backgroundColor: SURFACE_SUNKEN,
+    borderWidth: 1,
+    borderColor: HAIRLINE,
   },
   composerInput: {
     flex: 1,
-    // Stretches to the pill's full content band (36pt at rest, matching the
+    // Stretches to the pill's full content band (38pt at rest, matching the
     // send button) instead of sizing to its own one-line content and then
     // being repositioned within it -- repositioning a view after sizing it
     // (what `alignSelf: "center"` was doing) is what desynced its layout
@@ -942,10 +1416,10 @@ const styles = StyleSheet.create({
     // told otherwise. Matches Field.tsx's own cross-platform reasoning:
     // pick one behavior and state it, rather than let platforms disagree.
     textAlignVertical: "top",
-    fontSize: 16,
+    fontSize: 17,
     lineHeight: 22,
     fontWeight: "400",
-    paddingTop: 7,
+    paddingTop: 8,
     paddingBottom: 0,
     paddingHorizontal: 0,
     includeFontPadding: false,
@@ -956,8 +1430,8 @@ const styles = StyleSheet.create({
     color: "#9AA4B4",
   },
   sendButton: {
-    width: 36,
-    height: 36,
+    width: 38,
+    height: 38,
     borderRadius: 999,
     alignItems: "center",
     justifyContent: "center",

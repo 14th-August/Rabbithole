@@ -4,6 +4,7 @@
  * Opened from the bell (tabs)/_layout.tsx floats over every tab.
 */
 
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
 import { useIsFocused, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
@@ -17,7 +18,7 @@ import { getNotifications, markNotificationsRead } from "@/lib/queries/notificat
 import { BUCKETS, publicUrl } from "@/lib/queries/storage";
 import { supabase } from "@/lib/supabase";
 import { formatRelativeTime } from "@/lib/utils";
-import type { Notification } from "@/types";
+import type { Notification, NotificationKind } from "@/types";
 
 /** Primary text. Names and unread sentences. */
 const TEXT_PRIMARY = "#12161D";
@@ -94,7 +95,8 @@ export default function Notifications() {
             <NotificationRow
               notification={item}
               onPress={
-                item.kind === "message" && item.conversation_id !== null
+                (item.kind === "message" || item.kind === "handoff_confirmed") &&
+                item.conversation_id !== null
                   ? () => router.push(`/conversation/${item.conversation_id}`)
                   : undefined
               }
@@ -109,7 +111,7 @@ export default function Notifications() {
 /** What {@link NotificationRow} needs to render one notification. */
 interface NotificationRowProps {
   notification: Notification;
-  /** Omitted for a row with nowhere to go -- a block notice. */
+  /** Omitted for a row with nowhere to go -- a block or review notice. */
   onPress?: () => void;
 }
 
@@ -126,10 +128,7 @@ function NotificationRow({ notification, onPress }: NotificationRowProps) {
   const name = actor?.username ?? "Someone";
   const avatarUrl = publicUrl(supabase, BUCKETS.avatars, actor?.avatar_path ?? null);
 
-  const sentence =
-    kind === "message"
-      ? `${name}: ${body}`
-      : `You blocked ${name}. You won't see their messages.`;
+  const sentence = sentenceFor(kind, name, body);
 
   return (
     <Pressable
@@ -140,7 +139,10 @@ function NotificationRow({ notification, onPress }: NotificationRowProps) {
       style={({ pressed }) => [styles.row, pressed ? styles.rowPressed : null]}
     >
       <View style={styles.avatar}>
-        {avatarUrl !== null ? (
+        {kind === "account_review" ? (
+          // A system notice: no person to show.
+          <Ionicons name="shield-outline" size={20} color={styles.systemIcon.color} />
+        ) : avatarUrl !== null ? (
           <Image source={{ uri: avatarUrl }} style={styles.avatarImage} contentFit="cover" />
         ) : (
           <Text style={styles.avatarInitial}>{name.charAt(0).toUpperCase()}</Text>
@@ -160,6 +162,26 @@ function NotificationRow({ notification, onPress }: NotificationRowProps) {
       </View>
     </Pressable>
   );
+}
+
+/*
+* Def: sentenceFor
+* Desc: The row's text by kind. An exhaustive switch, so a new kind fails the
+* type check here until it has a sentence.
+* Return: the sentence.
+*/
+function sentenceFor(kind: NotificationKind, name: string, body: string): string {
+  switch (kind) {
+    case "message":
+      return `${name}: ${body}`;
+    case "user_blocked":
+      return `You blocked ${name}. You won't see their messages.`;
+    case "account_review":
+      return "Your account has received several reports. Our team may review it.";
+    case "handoff_confirmed":
+      // The body is the rest of the sentence, written by confirm_item_handoff.
+      return `${name} ${body}`;
+  }
 }
 
 /*
@@ -233,6 +255,10 @@ const styles = StyleSheet.create({
   avatarImage: {
     width: "100%",
     height: "100%",
+  },
+  systemIcon: {
+    // Primary text. Ionicons takes a `color` prop; this is where it lives.
+    color: TEXT_PRIMARY,
   },
   avatarInitial: {
     fontSize: 15,

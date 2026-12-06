@@ -7,7 +7,13 @@
 
 import { useEffect, useState } from "react";
 
-import { getMessages, sendMediaMessage, sendMessage } from "@/lib/queries/messages";
+import {
+  editMessage as editMessageQuery,
+  getMessages,
+  removeMessage as removeMessageQuery,
+  sendMediaMessage,
+  sendMessage,
+} from "@/lib/queries/messages";
 import type { MediaAsset } from "@/lib/queries/storage";
 import type { Db } from "@/lib/supabase";
 import type { Message } from "@/types";
@@ -41,6 +47,12 @@ export interface ThreadState {
   /** Local state for media this session sent, keyed by message id (temp id
    *  until the row is written, the real id after). */
   localMedia: Record<string, LocalMedia>;
+
+  /** Edits the viewer's own text message. Resolves to an error sentence, or
+   *  null on success. */
+  editMessage: (messageId: string, body: string) => Promise<string | null>;
+  /** Removes the viewer's own message. Resolves like editMessage. */
+  removeMessage: (messageId: string) => Promise<string | null>;
 }
 
 /** A view model, not a row: what the sender's own media bubble needs while
@@ -196,6 +208,8 @@ export function useThread(
       media_duration_ms: null,
       created_at: new Date().toISOString(),
       read_at: null,
+      edited_at: null,
+      deleted_at: null,
     };
 
     setMessages((previous) => [...previous, optimistic]);
@@ -274,6 +288,8 @@ export function useThread(
       media_duration_ms: asset.durationMs,
       created_at: new Date().toISOString(),
       read_at: null,
+      edited_at: null,
+      deleted_at: null,
     };
 
     setMessages((previous) => [...previous, optimistic]);
@@ -319,6 +335,42 @@ export function useThread(
   }
 
   // No useCallback: reactCompiler is enabled and hand-memoising defeats it.
+  /*
+  * Def: applyChange
+  * Desc: Shows an edit or removal at once, then writes it; a refusal puts the
+  * original message back. The realtime UPDATE echo then lands as a no-op.
+  * Return: the refusal sentence, or null.
+  */
+  async function applyChange(
+    messageId: string,
+    change: Partial<Message>,
+    write: () => Promise<{ error: string | null }>,
+  ): Promise<string | null> {
+    const original = messages.find((m) => m.id === messageId);
+    if (original === undefined) return null;
+
+    setMessages((previous) => previous.map((m) => (m.id === messageId ? { ...m, ...change } : m)));
+
+    const result = await write();
+    if (result.error !== null) {
+      setMessages((previous) => previous.map((m) => (m.id === messageId ? original : m)));
+    }
+    return result.error;
+  }
+
+  function editMessage(messageId: string, body: string): Promise<string | null> {
+    const trimmed = body.trim();
+    return applyChange(messageId, { body: trimmed, edited_at: new Date().toISOString() }, () =>
+      editMessageQuery(db, messageId, trimmed),
+    );
+  }
+
+  function removeMessage(messageId: string): Promise<string | null> {
+    return applyChange(messageId, { body: "", deleted_at: new Date().toISOString() }, () =>
+      removeMessageQuery(db, messageId),
+    );
+  }
+
   return {
     messages,
     isLoading,
@@ -331,5 +383,7 @@ export function useThread(
     retryMedia,
     discardMedia,
     localMedia,
+    editMessage,
+    removeMessage,
   };
 }

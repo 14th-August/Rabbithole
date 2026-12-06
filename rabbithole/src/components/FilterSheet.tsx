@@ -220,10 +220,11 @@ export function FilterSheet({
         accessibilityState={{ expanded: isOpen }}
         style={styles.iconPill}
       >
-        {/* Outline to filled is how the tab bar signals selection, and it is
-            what keeps "a filter is on" from being colour alone. */}
+        {/* The sliders glyph. Outline to filled is how the tab bar signals
+            selection, and it is what keeps "a filter is on" from being colour
+            alone. */}
         <Ionicons
-          name={isFiltered ? "funnel" : "funnel-outline"}
+          name={isFiltered ? "options" : "options-outline"}
           size={20}
           color={styles.chevron.color}
         />
@@ -254,7 +255,7 @@ export function FilterSheet({
                 accessibilityLabel="Back to filters"
                 style={styles.headerButton}
               >
-                <Ionicons name="chevron-back" size={24} color={styles.headerIcon.color} />
+                <Ionicons name="chevron-back" size={24} color={styles.backIcon.color} />
               </Pressable>
             )}
 
@@ -515,6 +516,10 @@ const styles = StyleSheet.create({
   headerIcon: {
     // Read by the `Ionicons` `color` prop.
     color: TEXT_PRIMARY,
+  },
+  backIcon: {
+    // Brand, selected -- the same blue as a selected tab, on every back button.
+    color: "#023b8b",
   },
   sheetTitle: {
     // Takes the slack, so Reset and the close glyph sit hard right whether or

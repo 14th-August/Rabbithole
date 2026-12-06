@@ -270,6 +270,42 @@ export async function removeMessageMedia(db: Db, path: string): Promise<void> {
   if (error) console.warn(`Could not remove orphaned ${path}:`, error);
 }
 
+/** Storage remove() takes at most 1000 paths; a smaller batch keeps one
+ *  sweep quick, and the next sweep picks up the rest. */
+const CLEANUP_BATCH = 100;
+
+/*
+* Def: sweepMessageMediaCleanup
+* Desc: Deletes chat media that remove_listing() queued in
+* message_media_cleanup, then clears those rows. Best effort, like
+* removeMessageMedia: a failure leaves the rows for the next sweep. A path
+* remove() skips is already gone -- the cleanup policy always lets the
+* seller delete it -- so its row is cleared too.
+* Return: nothing.
+*/
+export async function sweepMessageMediaCleanup(db: Db): Promise<void> {
+  const { data: queued, error: readError } = await db
+    .from("message_media_cleanup")
+    .select("path")
+    .limit(CLEANUP_BATCH);
+
+  if (readError) {
+    console.warn("Could not read the media cleanup queue:", readError);
+    return;
+  }
+  if (queued.length === 0) return;
+
+  const paths = queued.map((row) => row.path);
+  const { error: removeError } = await db.storage.from(PRIVATE_BUCKETS.messageMedia).remove(paths);
+  if (removeError) {
+    console.warn("Could not remove queued chat media:", removeError);
+    return;
+  }
+
+  const { error: clearError } = await db.from("message_media_cleanup").delete().in("path", paths);
+  if (clearError) console.warn("Could not clear the media cleanup queue:", clearError);
+}
+
 /*
 * Def: signMessageMedia
 * Desc: Signs a batch of attachment paths in one round trip. RLS decides

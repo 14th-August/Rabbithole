@@ -62,7 +62,8 @@ const styles = StyleSheet.create({
   header: {
     paddingHorizontal: 24,
     paddingBottom: 16,
-    backgroundColor: "#F7F8FA",
+    // Transparent: the header takes whatever page it sits on, so a white
+    // screen (Messages) and a grey one show no seam.
   },
   titleRow: {
     flexDirection: "row",
@@ -80,8 +81,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   backIcon: {
-    // Primary text.
-    color: "#12161D",
+    // Brand, selected -- the same blue as a selected tab, on every back button.
+    color: "#023b8b",
   },
   title: {
     fontSize: 24,

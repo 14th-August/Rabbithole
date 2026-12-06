@@ -42,7 +42,12 @@ export interface ConversationMenuProps {
   onSeeDetails: () => void;
   onSeeProfile: () => void;
   onToggleMute: () => void;
-  onMarkSold: () => void;
+  /** Omitted once the viewer has confirmed (or there's nothing to confirm) --
+   *  the row is hidden then. */
+  onMarkSold?: () => void;
+  /** Only while the viewer confirmed and the other side hasn't -- the row is
+   *  hidden otherwise. */
+  onUndoHandoff?: () => void;
   onReport: (reason: ReportReason) => void;
   isReporting: boolean;
   reportError: string | null;
@@ -68,6 +73,7 @@ export function ConversationMenu({
   onSeeProfile,
   onToggleMute,
   onMarkSold,
+  onUndoHandoff,
   onReport,
   isReporting,
   reportError,
@@ -108,11 +114,20 @@ export function ConversationMenu({
                 label={isMuted ? "Unmute conversation" : "Mute conversation"}
                 onPress={onToggleMute}
               />
-              <MenuItem
-                icon="checkmark-circle-outline"
-                label={isSeller ? "Mark as sold" : "Mark as received"}
-                onPress={onMarkSold}
-              />
+              {onMarkSold !== undefined ? (
+                <MenuItem
+                  icon="checkmark-circle-outline"
+                  label={isSeller ? "Mark as sold" : "Mark as received"}
+                  onPress={onMarkSold}
+                />
+              ) : null}
+              {onUndoHandoff !== undefined ? (
+                <MenuItem
+                  icon="arrow-undo-outline"
+                  label={isSeller ? "Undo mark as sold" : "Undo mark as received"}
+                  onPress={onUndoHandoff}
+                />
+              ) : null}
               <MenuItem
                 icon="flag-outline"
                 label="Report user"

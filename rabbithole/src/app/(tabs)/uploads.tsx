@@ -26,7 +26,7 @@ import { ListingDetailSheet } from "@/components/ListingDetailSheet";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useListingDetailOverlay, usePaged } from "@/lib/hooks";
 import { getMyListings, removeListing, renewListing } from "@/lib/queries/listings";
-import { BUCKETS, publicUrl } from "@/lib/queries/storage";
+import { BUCKETS, publicUrl, sweepMessageMediaCleanup } from "@/lib/queries/storage";
 import { supabase } from "@/lib/supabase";
 import { useSession } from "@/lib/verification";
 import type { ListingSummary } from "@/types";
@@ -66,6 +66,12 @@ export default function Uploads() {
 
   const feed = usePaged((page) => getMyListings(supabase, viewerId, page), [viewerId]);
   const overlay = useListingDetailOverlay(viewerId);
+
+  // Retries chat media a past removal queued but didn't finish deleting
+  // (the app closed mid-sweep, or the network dropped).
+  useEffect(() => {
+    if (viewerId !== null) void sweepMessageMediaCleanup(supabase);
+  }, [viewerId]);
 
   // Edit lands back here with router.replace, not a push this screen is still
   // mounted under -- nothing else re-triggers usePaged's own fetch, so a

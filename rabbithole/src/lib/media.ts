@@ -1,6 +1,6 @@
 /*
  * Date: 2026-12-05
- * pickMessageMedia: picks one photo or video for a chat and readies it to send.
+ * pickMessageMedia: picks one photo for a chat and readies it to send (videos are paused).
  * Used by src/app/conversation/[id].tsx's attach button.
 */
 
@@ -22,26 +22,24 @@ export const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 
 /*
 * Def: pickMessageMedia
-* Desc: Opens the library for one photo or video. A photo is re-encoded by
-* normalizeToJpeg, as listing photos are. A video is never read into JS --
-* only measured -- and is refused past MAX_VIDEO_SECONDS or MAX_VIDEO_BYTES.
-* videoMaxDuration is set too, but the docs call it unreliable on Android, so
-* the duration is re-checked after picking.
+* Desc: Opens the library for one photo, re-encoded by normalizeToJpeg as
+* listing photos are. Videos are paused for now -- the bucket accepts JPEG
+* only -- so prepareVideo stays for when they return, unreachable today.
 * Return: the asset; `null` data with no error when the user cancelled; or a
 * failure sentence.
 */
 export async function pickMessageMedia(): Promise<AsyncResult<MediaAsset | null>> {
   const result = await ImagePicker.launchImageLibraryAsync({
-    mediaTypes: ["images", "videos"],
+    mediaTypes: ["images"],
     allowsMultipleSelection: false,
-    videoMaxDuration: MAX_VIDEO_SECONDS,
   });
 
   if (result.canceled || result.assets.length === 0) return { data: null, error: null };
 
   const picked = result.assets[0]!;
 
-  if (picked.type === "video") return prepareVideo(picked);
+  // Belt and braces: the picker is images-only, and the bucket refuses video.
+  if (picked.type === "video") return { data: null, error: "Only photos can be sent for now." };
 
   const normalized = await normalizeToJpeg(picked);
   if (normalized === null) {
@@ -59,9 +57,10 @@ export async function pickMessageMedia(): Promise<AsyncResult<MediaAsset | null>
 * Desc: Validates a picked video by duration, size and container. fileSize is
 * optional on the asset, so the file is measured on disk when it is missing --
 * File.size reads metadata, not bytes.
-* Return: the asset, or a failure sentence.
+* Return: the asset, or a failure sentence. Exported, unused, while videos
+* are paused -- pickMessageMedia calls it again when they return.
 */
-function prepareVideo(picked: ImagePicker.ImagePickerAsset): AsyncResult<MediaAsset> {
+export function prepareVideo(picked: ImagePicker.ImagePickerAsset): AsyncResult<MediaAsset> {
   // `duration` is milliseconds; null when the platform didn't report it.
   if (picked.duration !== null && picked.duration !== undefined) {
     // A second of slack: trimmed clips often report 30.02 s.

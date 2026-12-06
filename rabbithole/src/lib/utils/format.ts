@@ -199,12 +199,13 @@ export function formatClockTime(iso: string): string {
 * Def: formatMessagePreview
 * Desc: The inbox line for a conversation's last message. A caption wins; a
 * bare attachment names its kind, since an empty body would otherwise render
-* as a blank row. notify_on_message() writes the same fallback into
-* notifications in SQL -- change both together.
+* as a blank row; a removed message says so. Notifications word theirs in SQL
+* ("Sent a photo", "Message removed") -- keep the two in step.
 * Return: the preview text, or "No messages yet" for an empty thread.
 */
 export function formatMessagePreview(preview: MessagePreview | null): string {
   if (preview === null) return "No messages yet";
+  if (preview.deleted_at !== null) return "Message removed";
   if (preview.body.trim().length > 0) return preview.body;
   if (preview.media_kind === "video") return "Video";
   if (preview.media_kind === "image") return "Photo";

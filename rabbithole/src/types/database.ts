@@ -176,31 +176,37 @@ export type Database = {
       conversations: {
         Row: {
           buyer_id: string;
+          buyer_received_at: string | null;
           closed_at: string | null;
           created_at: string;
           id: string;
           last_message_at: string;
           listing_id: string;
           seller_id: string;
+          seller_sold_at: string | null;
         };
         ComputedFields: never;
         Insert: {
           buyer_id: string;
+          buyer_received_at?: string | null;
           closed_at?: string | null;
           created_at?: string;
           id?: string;
           last_message_at?: string;
           listing_id: string;
           seller_id: string;
+          seller_sold_at?: string | null;
         };
         Update: {
           buyer_id?: string;
+          buyer_received_at?: string | null;
           closed_at?: string | null;
           created_at?: string;
           id?: string;
           last_message_at?: string;
           listing_id?: string;
           seller_id?: string;
+          seller_sold_at?: string | null;
         };
         Relationships: [
           {
@@ -604,11 +610,54 @@ export type Database = {
         };
         Relationships: [];
       };
+      message_media_cleanup: {
+        Row: {
+          created_at: string;
+          path: string;
+          seller_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          path: string;
+          seller_id: string;
+        };
+        Update: {
+          created_at?: string;
+          path?: string;
+          seller_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "message_media_cleanup_seller_id_fkey";
+            columns: ["seller_id"];
+            isOneToOne: false;
+            referencedRelation: "my_profile";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "message_media_cleanup_seller_id_fkey";
+            columns: ["seller_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "message_media_cleanup_seller_id_fkey";
+            columns: ["seller_id"];
+            isOneToOne: false;
+            referencedRelation: "public_profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       messages: {
         Row: {
           body: string;
           conversation_id: string;
           created_at: string;
+          deleted_at: string | null;
+          edited_at: string | null;
           id: string;
           media_duration_ms: number | null;
           media_height: number | null;
@@ -624,6 +673,8 @@ export type Database = {
           body?: string;
           conversation_id: string;
           created_at?: string;
+          deleted_at?: string | null;
+          edited_at?: string | null;
           id?: string;
           media_duration_ms?: number | null;
           media_height?: number | null;
@@ -638,6 +689,8 @@ export type Database = {
           body?: string;
           conversation_id?: string;
           created_at?: string;
+          deleted_at?: string | null;
+          edited_at?: string | null;
           id?: string;
           media_duration_ms?: number | null;
           media_height?: number | null;
@@ -715,6 +768,7 @@ export type Database = {
           created_at: string;
           id: string;
           kind: Database["public"]["Enums"]["notification_kind"];
+          message_id: string | null;
           read_at: string | null;
           user_id: string;
         };
@@ -726,6 +780,7 @@ export type Database = {
           created_at?: string;
           id?: string;
           kind: Database["public"]["Enums"]["notification_kind"];
+          message_id?: string | null;
           read_at?: string | null;
           user_id: string;
         };
@@ -736,10 +791,18 @@ export type Database = {
           created_at?: string;
           id?: string;
           kind?: Database["public"]["Enums"]["notification_kind"];
+          message_id?: string | null;
           read_at?: string | null;
           user_id?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: "notifications_message_id_fkey";
+            columns: ["message_id"];
+            isOneToOne: false;
+            referencedRelation: "messages";
+            referencedColumns: ["id"];
+          },
           {
             foreignKeyName: "notifications_actor_id_fkey";
             columns: ["actor_id"];
@@ -1214,6 +1277,7 @@ export type Database = {
       conversation_summaries: {
         Row: {
           buyer_id: string;
+          buyer_received_at: string | null;
           closed_at: string | null;
           created_at: string;
           has_unread: boolean | null;
@@ -1222,9 +1286,11 @@ export type Database = {
           last_message: Json | null;
           last_message_at: string;
           listing_id: string;
+          listing_status: Database["public"]["Enums"]["listing_status"];
           listing_title: string;
           other_party: Json | null;
           seller_id: string;
+          seller_sold_at: string | null;
         };
         ComputedFields: never;
         Relationships: [
@@ -1548,9 +1614,11 @@ export type Database = {
       before_user_created_viu_gate: { Args: { event: Json }; Returns: Json };
       cancel_order: { Args: { p_order_id: string }; Returns: undefined };
       confirm_handoff: { Args: { p_order_id: string }; Returns: undefined };
+      confirm_item_handoff: { Args: { p_conversation_id: string }; Returns: undefined };
       confirm_meetup: { Args: { p_order_id: string }; Returns: undefined };
       decline_order: { Args: { p_order_id: string }; Returns: undefined };
       delete_my_account: { Args: Record<PropertyKey, never>; Returns: undefined };
+      edit_message: { Args: { p_body: string; p_message_id: string }; Returns: undefined };
       expire_stale_listings: { Args: Record<PropertyKey, never>; Returns: number };
       expire_stale_orders: { Args: { p_after?: string }; Returns: number };
       generate_username: { Args: Record<PropertyKey, never>; Returns: string };
@@ -1564,7 +1632,9 @@ export type Database = {
         Returns: undefined;
       };
       remove_listing: { Args: { p_listing_id: string }; Returns: undefined };
+      remove_message: { Args: { p_message_id: string }; Returns: undefined };
       renew_listing: { Args: { p_listing_id: string }; Returns: undefined };
+      undo_item_handoff: { Args: { p_conversation_id: string }; Returns: undefined };
       report_and_block: {
         Args: {
           p_details?: string;
@@ -1597,7 +1667,7 @@ export type Database = {
       listing_condition: "new" | "like_new" | "good" | "fair" | "poor";
       listing_status: "draft" | "active" | "reserved" | "sold" | "removed" | "expired";
       message_media_kind: "image" | "video";
-      notification_kind: "message" | "user_blocked";
+      notification_kind: "message" | "user_blocked" | "account_review" | "handoff_confirmed";
       order_status: "requested" | "accepted" | "completed" | "declined" | "cancelled" | "expired";
       payment_method: "cash" | "etransfer";
       report_reason:
@@ -1732,7 +1802,7 @@ export const Constants = {
       listing_condition: ["new", "like_new", "good", "fair", "poor"],
       listing_status: ["draft", "active", "reserved", "sold", "removed", "expired"],
       message_media_kind: ["image", "video"],
-      notification_kind: ["message", "user_blocked"],
+      notification_kind: ["message", "user_blocked", "account_review", "handoff_confirmed"],
       order_status: ["requested", "accepted", "completed", "declined", "cancelled", "expired"],
       payment_method: ["cash", "etransfer"],
       report_reason: [
