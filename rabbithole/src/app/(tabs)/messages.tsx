@@ -16,6 +16,7 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import { useConversationsFeed } from "@/lib/hooks";
 import { BUCKETS, publicUrl } from "@/lib/queries/storage";
 import { supabase } from "@/lib/supabase";
+import { formatMessagePreview } from "@/lib/utils";
 import { useSession } from "@/lib/verification";
 import type { ConversationsFeedState } from "@/lib/hooks";
 
@@ -105,7 +106,7 @@ function MessagesBody({ feed, viewerId, onOpen }: MessagesBodyProps) {
         <MessageBox
           username={item.other_party.username}
           avatarUrl={publicUrl(supabase, BUCKETS.avatars, item.other_party.avatar_path)}
-          lastMessage={item.last_message?.body ?? "No messages yet"}
+          lastMessage={formatMessagePreview(item.last_message)}
           itemTitle={item.listing_title}
           lastMessageAt={item.last_message?.created_at ?? item.created_at}
           isUnread={item.has_unread}

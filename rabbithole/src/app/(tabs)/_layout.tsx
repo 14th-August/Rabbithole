@@ -8,7 +8,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
 // `expo-router` directly is the deprecated path in SDK 57.
 import { Tabs } from "expo-router/js-tabs";
-import { Alert, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { OverlayProvider, useOverlay } from "@/lib/overlay";
@@ -184,13 +184,11 @@ export default function TabLayout() {
 * Def: NotificationsButton
 * Desc: The bell, sitting immediately left of the profile glyph. Floats over
 * every tab the same way, since notifications are not Discover-specific.
-* Nothing is built behind it yet -- typedRoutes makes pushing to /notifications
-* a compile error until that route exists, which is the guard keeping this
-* honest. An Alert rather than no handler: a control that cannot be tapped
-* still invites the tap that tells you so.
+* Opens /notifications, a root-level route so the tab bar hides behind it.
 * Return: the absolutely-positioned bell.
 */
 function NotificationsButton() {
+  const router = useRouter();
   // Must match ProfileButton, create.tsx and index.tsx. All four put their top
   // edge on insets.top + 8; if one moves the title stops sharing a centre line.
   const insets = useSafeAreaInsets();
@@ -204,7 +202,7 @@ function NotificationsButton() {
 
   return (
     <Pressable
-      onPress={() => Alert.alert("Notifications", "Notifications aren't turned on yet.")}
+      onPress={() => router.push("/notifications")}
       accessibilityRole="button"
       accessibilityLabel="Notifications"
       hitSlop={BELL_HIT_SLOP}

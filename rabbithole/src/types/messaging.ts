@@ -28,6 +28,9 @@ export interface Conversation {
   created_at: string;
 }
 
+/** What a message attachment is. Mirrors the `message_media_kind` enum. */
+export type MessageMediaKind = "image" | "video";
+
 /** A row of `messages`. */
 export interface Message {
   id: string;
@@ -44,7 +47,21 @@ export interface Message {
    */
   recipient_id: string;
 
+  /** May be empty when the message carries media -- a caption is optional
+   *  then. Text-only messages always have one. */
   body: string;
+
+  /** Storage object path in the private `message-media` bucket, or null for
+   *  a text-only message. Read through a signed URL, never publicUrl. */
+  media_path: string | null;
+  /** Set exactly when `media_path` is -- a CHECK keeps the two together. */
+  media_kind: MessageMediaKind | null;
+  /** Pixel size, so the bubble reserves the right box before the image loads. */
+  media_width: number | null;
+  media_height: number | null;
+  /** Videos only. */
+  media_duration_ms: number | null;
+
   created_at: string;
 
   /**
@@ -58,7 +75,7 @@ export interface Message {
 
 /** The last message as embedded in {@link ConversationSummary}. `read_at` is
  *  deliberately omitted -- the inbox row never needs it, only `has_unread` does. */
-export type MessagePreview = Pick<Message, "id" | "sender_id" | "body" | "created_at">;
+export type MessagePreview = Pick<Message, "id" | "sender_id" | "body" | "media_kind" | "created_at">;
 
 /** What the Messages inbox renders -- a forward declaration of the
  *  `conversation_summaries` view, the same relationship {@link ListingSummary}
@@ -75,4 +92,18 @@ export interface ConversationSummary extends Conversation {
   /** Whether a message from the OTHER party is unread. Per-viewer, the same
    *  reason `ListingSummary.is_saved` is -- not a property of the row itself. */
   has_unread: boolean;
+
+  /** Whether the viewer muted this thread -- messages still arrive, no
+   *  notification rows are written for them. Per-viewer, like `has_unread`. */
+  is_muted: boolean;
 }
+
+/** Why a user is being reported. Mirrors the `report_reason` enum. */
+export type ReportReason =
+  | "prohibited_item"
+  | "academic_dishonesty"
+  | "scam_or_fraud"
+  | "counterfeit"
+  | "harassment"
+  | "spam"
+  | "other";

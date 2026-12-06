@@ -147,6 +147,7 @@ export function useConversationsFeed(db: Db, viewerId: string | null): Conversat
                 id: incoming.id,
                 sender_id: incoming.sender_id,
                 body: incoming.body,
+                media_kind: incoming.media_kind,
                 created_at: incoming.created_at,
               },
             };

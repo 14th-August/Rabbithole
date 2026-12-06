@@ -50,6 +50,8 @@ to answer rather than a prop three callers would have to thread.
 | `TagInput` | Free-text tags, normalised on the way in. The only taxonomy a user creates, because `categories` is read-only to clients and `tags` is not. |
 | `ScreenHeader` | The pinned top header every tab screen wears — the title row, clearing the bell and profile glyphs `(tabs)/_layout.tsx` floats over every screen. Takes an optional `children` for controls beneath the title, the way Discover's filter and search sit under it. |
 | `MessageBox` | One conversation row in the Messages inbox — full width, edge to edge, not a bordered card. Avatar, username and last message on the left; the listing title and date on the right. UI only so far — `onPress` is accepted but unused until a thread screen exists. |
+| `ConversationMenu` | A thread's ⋮ dropdown — see details, see profile, mute, mark sold/received, report — and the report-reason step it swaps to. Presentational; the screen owns every action. |
+| `MediaViewer` | A chat photo or video full screen. Mounts its one video player only while a video is open, so a thread never holds more than one native decoder. |
 
 ## Closed gap
 

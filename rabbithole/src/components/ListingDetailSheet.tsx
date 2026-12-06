@@ -1,7 +1,7 @@
 /*
  * Date: 2026-11-16
  * ListingDetailSheet: the centered popup a feed card taps through to.
- * Used by src/app/(tabs)/index.tsx and src/app/(tabs)/saved.tsx.
+ * Used by Discover, Saved, Uploads, and the conversation screen's "See details".
 */
 
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -55,9 +55,12 @@ export interface ListingDetailSheetProps {
   viewerId: string | null;
 
   onDismiss: () => void;
-  onMessageSeller: () => void;
-  isSendingMessage: boolean;
-  messageError: string | null;
+
+  /** Omitted by the conversation screen -- the viewer is already in the
+   *  thread -- and the button does not render. */
+  onMessageSeller?: () => void;
+  isSendingMessage?: boolean;
+  messageError?: string | null;
 
   /** Owner actions -- Uploads passes these; Discover and Saved never do, so
    *  nothing below renders for either of them. Shown instead of Message
@@ -91,8 +94,8 @@ export function ListingDetailSheet({
   viewerId,
   onDismiss,
   onMessageSeller,
-  isSendingMessage,
-  messageError,
+  isSendingMessage = false,
+  messageError = null,
   onEdit,
   onRenew,
   isRenewing = false,
@@ -187,7 +190,7 @@ export function ListingDetailSheet({
                   </View>
                 ) : null}
 
-                {!isOwnListing ? (
+                {!isOwnListing && onMessageSeller !== undefined ? (
                   <View style={styles.messageSellerBlock}>
                     {messageError !== null ? <FieldError message={messageError} /> : null}
                     <Button
@@ -197,7 +200,9 @@ export function ListingDetailSheet({
                       pressedColor={BRAND_SELECTED}
                     />
                   </View>
-                ) : (
+                ) : null}
+
+                {isOwnListing ? (
                   <View style={styles.messageSellerBlock}>
                     {ownerActionError !== null ? <FieldError message={ownerActionError} /> : null}
                     <View style={styles.ownerActionRow}>
@@ -240,7 +245,7 @@ export function ListingDetailSheet({
                       ) : null}
                     </View>
                   </View>
-                )}
+                ) : null}
               </>
             ) : null}
           </ScrollView>

@@ -101,7 +101,9 @@ later one, and the net result is what counts.
 | `cancel_order(uuid)` | authenticated | Either side backs out before handoff. |
 | `renew_listing(uuid)` | authenticated | Moves `bumped_at` and `expires_at` forward. |
 | `mark_conversation_read(uuid)` | authenticated | Stamps `read_at` on the other party's messages. |
+| `mark_notifications_read()` | authenticated | Stamps `read_at` on all of the caller's notifications. |
 | `submit_report(reason, text, uuid, uuid, uuid)` | authenticated | Writes into `private.reports`. |
+| `report_and_block(uuid, reason, text)` | authenticated | Files a user report and blocks them in one transaction. |
 | `register_device(text, text)` | authenticated | Upserts the Expo push token. |
 | `delete_my_account()` | authenticated | Anonymises into a tombstone. |
 | `is_account_active(uuid)` | authenticated | RLS helper; policies are the real caller. |
@@ -122,6 +124,8 @@ later one, and the net result is what counts.
 | `payment_method` | `cash` `etransfer` |
 | `account_status` | `active` `suspended` `banned` `deleted` |
 | `report_reason` | `prohibited_item` `academic_dishonesty` `scam_or_fraud` `counterfeit` `harassment` `spam` `other` |
+| `notification_kind` | `message` `user_blocked` |
+| `message_media_kind` | `image` `video` |
 | `report_status` | `open` `reviewing` `actioned` `dismissed` |
 
 ## Keeping this true

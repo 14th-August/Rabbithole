@@ -1,7 +1,7 @@
 /*
  * Date: 2026-11-16
- * Reading and starting conversations: getConversations, getConversation,
- * openConversation.
+ * Reading, starting, muting and reporting conversations: getConversations,
+ * getConversation, openConversation, muteConversation, unmuteConversation, reportUser.
  * Used by useConversationsFeed, src/app/(tabs)/messages.tsx,
  * src/app/conversation/[id].tsx, and the listing detail overlay's
  * Message Seller button.
@@ -9,7 +9,7 @@
 
 import type { AsyncResult } from "@/lib/hooks";
 import type { Db } from "@/lib/supabase";
-import type { ConversationSummary } from "@/types";
+import type { ConversationSummary, ReportReason } from "@/types";
 
 import { fail, ok, toMessage } from "./errors";
 import { viewRow, viewRows } from "./rows";
@@ -122,4 +122,71 @@ export async function openConversation(
 
   if (error) return fail(toMessage(error));
   return ok(data.id);
+}
+
+/*
+* Def: muteConversation
+* Desc: Inserts the caller's conversation_mutes row. notify_on_message() checks
+* for it, so messages keep arriving but stop writing notifications. Upsert
+* with ignoreDuplicates so a double tap is not a "That's already there." error.
+* Return: ok(null) once muted.
+*/
+export async function muteConversation(
+  db: Db,
+  conversationId: string,
+  userId: string,
+): Promise<AsyncResult<null>> {
+  const { error } = await db
+    .from("conversation_mutes")
+    .upsert(
+      { conversation_id: conversationId, user_id: userId },
+      { onConflict: "user_id,conversation_id", ignoreDuplicates: true },
+    );
+
+  if (error) return fail(toMessage(error));
+  return ok(null);
+}
+
+/*
+* Def: unmuteConversation
+* Desc: Deletes the caller's mute row. RLS scopes the DELETE to the caller's
+* own rows, so the user filter is a statement of intent, not the guard.
+* Return: ok(null) once unmuted, including when it was never muted.
+*/
+export async function unmuteConversation(
+  db: Db,
+  conversationId: string,
+  userId: string,
+): Promise<AsyncResult<null>> {
+  const { error } = await db
+    .from("conversation_mutes")
+    .delete()
+    .eq("conversation_id", conversationId)
+    .eq("user_id", userId);
+
+  if (error) return fail(toMessage(error));
+  return ok(null);
+}
+
+/*
+* Def: reportUser
+* Desc: Calls report_and_block, which files the report and blocks the user in
+* one transaction. The block closes every thread between the two, and
+* conversation_summaries stops returning them to the caller.
+* Return: ok(null) once reported.
+*/
+export async function reportUser(
+  db: Db,
+  userId: string,
+  reason: ReportReason,
+  details: string | null = null,
+): Promise<AsyncResult<null>> {
+  const { error } = await db.rpc("report_and_block", {
+    p_user_id: userId,
+    p_reason: reason,
+    p_details: details ?? undefined,
+  });
+
+  if (error) return fail(toMessage(error));
+  return ok(null);
 }

@@ -1,7 +1,7 @@
 /*
  * Date: 2026-10-30
- * Storage object paths, public URLs, and the listing-photo upload.
- * Used by createListing, and by the Discover feed for publicUrl.
+ * Storage object paths, public URLs, the listing-photo upload, and chat media.
+ * Used by createListing, the Discover feed for publicUrl, and useThread.
 */
 
 // Columns store object paths, never URLs: a URL pins the row to a project ref
@@ -10,7 +10,8 @@
 // `bytes()` is the whole reason this import exists. `fetch(uri).blob()` is the
 // intuitive alternative and it uploads ZERO bytes from React Native — the
 // request succeeds, the object is empty, and nothing reports a failure.
-import { File as FsFile } from "expo-file-system";
+import { File as FsFile, UploadType } from "expo-file-system";
+import { Platform } from "react-native";
 
 import type { Db } from "@/lib/supabase";
 import type { AsyncResult } from "@/lib/hooks";
@@ -138,4 +139,162 @@ export async function uploadListingImage(
     width: asset.width,
     height: asset.height,
   });
+}
+
+/*
+* Def: PRIVATE_BUCKETS
+* Desc: Buckets read through signed URLs only. Kept apart from BUCKETS on
+* purpose: publicUrl takes a BucketName, and a public URL into a private
+* bucket type-checks and then 400s. Not being in BUCKETS makes that a compile
+* error.
+*/
+export const PRIVATE_BUCKETS = {
+  messageMedia: "message-media",
+} as const;
+
+/** How long a signed media URL stays valid, in seconds. A thread open longer
+ *  than this re-signs when it remounts. */
+const SIGNED_URL_TTL = 60 * 60;
+
+/** A picked photo or video, ready to send -- photos already re-encoded by
+ *  normalizeToJpeg, videos untouched. */
+export interface MediaAsset {
+  /** A local `file://` URI (a `blob:` URI on web). */
+  uri: string;
+  kind: "image" | "video";
+  width: number;
+  height: number;
+  /** Videos only. */
+  durationMs: number | null;
+  contentType: "image/jpeg" | "video/mp4" | "video/quicktime";
+}
+
+/** File extension per content type, so the stored name says what it is. */
+const EXTENSIONS: Record<MediaAsset["contentType"], string> = {
+  "image/jpeg": "jpg",
+  "video/mp4": "mp4",
+  "video/quicktime": "mov",
+};
+
+/*
+* Def: messageMediaPath
+* Desc: Builds the object path for a chat attachment. The conversation id MUST
+* be the first segment: both storage policies and the messages_media_in_thread
+* CHECK key on it. The name is random rather than the message id because the
+* upload happens before the message row exists.
+* Return: <conversationId>/<random>.<ext>.
+*/
+export function messageMediaPath(conversationId: string, asset: MediaAsset): string {
+  const name = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  return `${conversationId}/${name}.${EXTENSIONS[asset.contentType]}`;
+}
+
+/*
+* Def: uploadMessageMedia
+* Desc: Uploads one attachment without reading it into JS memory. Native asks
+* Storage for a signed upload URL -- RLS checks membership at that step --
+* then hands the file to File.upload, which streams it from disk. A 50 MB
+* video through File.bytes() would sit whole in the JS heap. Web has no
+* File.upload; there the picker's blob goes through supabase-js directly.
+* Return: ok(null) once the object exists, or a failure sentence.
+*/
+export async function uploadMessageMedia(
+  db: Db,
+  path: string,
+  asset: MediaAsset,
+  onProgress?: (fraction: number) => void,
+): Promise<AsyncResult<null>> {
+  const bucket = db.storage.from(PRIVATE_BUCKETS.messageMedia);
+  const failure = asset.kind === "video" ? "That video didn't send." : "That photo didn't send.";
+
+  if (Platform.OS === "web") {
+    try {
+      const blob = await (await fetch(asset.uri)).blob();
+      const { error } = await bucket.upload(path, blob, { contentType: asset.contentType });
+      if (error) throw error;
+      return ok(null);
+    } catch (cause) {
+      console.warn(`Upload failed for ${path}:`, cause);
+      return fail(`${failure} Check your connection and try again.`);
+    }
+  }
+
+  const { data, error } = await bucket.createSignedUploadUrl(path);
+  if (error || !data) {
+    // Most often RLS: the thread closed, or this isn't the caller's thread.
+    console.warn(`Could not sign an upload for ${path}:`, error);
+    return fail(`${failure} This chat may no longer be open.`);
+  }
+
+  try {
+    const result = await new FsFile(asset.uri).upload(data.signedUrl, {
+      httpMethod: "PUT",
+      uploadType: UploadType.BINARY_CONTENT,
+      mimeType: asset.contentType,
+      headers: { "content-type": asset.contentType, "x-upsert": "false" },
+      onProgress: onProgress
+        ? ({ bytesSent, totalBytes }) => {
+            // Typed as number, but the native side can hand over BigInt (a
+            // 64-bit byte count); BigInt maths then throws at the render's * 100.
+            const sent = Number(bytesSent);
+            const total = Number(totalBytes);
+            if (total > 0) onProgress(Math.min(1, sent / total));
+          }
+        : undefined,
+    });
+
+    // 413 is the bucket's file_size_limit refusing it.
+    if (result.status === 413) return fail(`${failure} It's over the 50 MB limit.`);
+    if (result.status < 200 || result.status >= 300) {
+      console.warn(`Upload for ${path} returned ${result.status}: ${result.body}`);
+      return fail(`${failure} Check your connection and try again.`);
+    }
+    return ok(null);
+  } catch (cause) {
+    // Same as uploadListingImage: the file API throws, and a picked file can
+    // be gone from the cache by the time a retry runs.
+    console.warn(`Upload failed for ${path}:`, cause);
+    return fail(`${failure} Try picking it again.`);
+  }
+}
+
+/*
+* Def: removeMessageMedia
+* Desc: Best-effort delete of an upload whose message never got written.
+* Never throws and never reports -- the caller is already returning the
+* failure that made this necessary, and an orphan only costs storage.
+* Return: nothing.
+*/
+export async function removeMessageMedia(db: Db, path: string): Promise<void> {
+  const { error } = await db.storage.from(PRIVATE_BUCKETS.messageMedia).remove([path]);
+  if (error) console.warn(`Could not remove orphaned ${path}:`, error);
+}
+
+/*
+* Def: signMessageMedia
+* Desc: Signs a batch of attachment paths in one round trip. RLS decides
+* which ones the caller may read; a refused path is simply absent from the
+* result rather than failing the batch.
+* Return: path -> signed URL, for the paths that signed.
+*/
+export async function signMessageMedia(
+  db: Db,
+  paths: string[],
+): Promise<AsyncResult<Record<string, string>>> {
+  if (paths.length === 0) return ok({});
+
+  const { data, error } = await db.storage
+    .from(PRIVATE_BUCKETS.messageMedia)
+    .createSignedUrls(paths, SIGNED_URL_TTL);
+
+  if (error) {
+    console.warn("Could not sign message media:", error);
+    return fail("Some photos couldn't load.");
+  }
+
+  const urls: Record<string, string> = {};
+  for (const entry of data) {
+    if (entry.path !== null && entry.signedUrl !== null) urls[entry.path] = entry.signedUrl;
+  }
+  return ok(urls);
 }

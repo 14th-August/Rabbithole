@@ -1,6 +1,7 @@
 /*
  * Date: 2026-11-15
- * Reading and writing messages: getMessages, sendMessage, markConversationRead.
+ * Reading and writing messages: getMessages, sendMessage, sendMediaMessage,
+ * markConversationRead.
  * Used by useThread and src/app/conversation/[id].tsx.
 */
 
@@ -9,11 +10,20 @@ import type { Db } from "@/lib/supabase";
 import type { Message } from "@/types";
 
 import { fail, ok, requireRows, toMessage } from "./errors";
+import {
+  messageMediaPath,
+  removeMessageMedia,
+  uploadMessageMedia,
+  type MediaAsset,
+} from "./storage";
 
 /** The columns of `messages` {@link Message} declares. Named rather than
  *  `*` so a future column added to the table does not silently widen every
  *  row this file returns. */
-const MESSAGE_COLUMNS = "id, conversation_id, sender_id, recipient_id, body, created_at, read_at";
+// One literal, not concatenated: supabase-js types the select from the
+// string's literal type, and `+` widens it to plain `string`.
+const MESSAGE_COLUMNS =
+  "id, conversation_id, sender_id, recipient_id, body, created_at, read_at, media_path, media_kind, media_width, media_height, media_duration_ms";
 
 /** A safety cap, not real pagination -- no seeded thread is anywhere close.
  *  `messages_thread_idx (conversation_id, created_at)` is the index a future
@@ -73,6 +83,49 @@ export async function sendMessage(
     .select(MESSAGE_COLUMNS);
 
   if (error) return fail(toMessage(error));
+  return requireRows(data as unknown as Message[], "That message didn't send.");
+}
+
+/*
+* Def: sendMediaMessage
+* Desc: Uploads the attachment, then inserts the message that points at it --
+* upload first because a message has no draft state: the moment the row
+* exists, Realtime has delivered it, and a bubble pointing at a file still
+* uploading would show broken. If the insert is then refused (the thread
+* closed meanwhile), the upload is removed so nothing is left orphaned.
+* Return: the written row, or a failure naming why it didn't send.
+*/
+export async function sendMediaMessage(
+  db: Db,
+  conversationId: string,
+  senderId: string,
+  asset: MediaAsset,
+  onProgress?: (fraction: number) => void,
+): Promise<AsyncResult<Message>> {
+  const path = messageMediaPath(conversationId, asset);
+
+  const upload = await uploadMessageMedia(db, path, asset, onProgress);
+  if (upload.error !== null) return fail(upload.error);
+
+  const { data, error } = await db
+    .from("messages")
+    .insert({
+      conversation_id: conversationId,
+      sender_id: senderId,
+      // Overwritten by set_message_recipient(); see sendMessage.
+      recipient_id: senderId,
+      media_path: path,
+      media_kind: asset.kind,
+      media_width: asset.width,
+      media_height: asset.height,
+      media_duration_ms: asset.durationMs,
+    })
+    .select(MESSAGE_COLUMNS);
+
+  if (error) {
+    await removeMessageMedia(db, path);
+    return fail(toMessage(error));
+  }
   return requireRows(data as unknown as Message[], "That message didn't send.");
 }
 

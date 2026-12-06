@@ -1,13 +1,14 @@
 /*
  * Date: 2026-11-15
  * useThread: one conversation's messages, its realtime subscription, and
- * sending.
+ * sending text and media.
  * Used by src/app/conversation/[id].tsx.
 */
 
 import { useEffect, useState } from "react";
 
-import { getMessages, sendMessage } from "@/lib/queries/messages";
+import { getMessages, sendMediaMessage, sendMessage } from "@/lib/queries/messages";
+import type { MediaAsset } from "@/lib/queries/storage";
 import type { Db } from "@/lib/supabase";
 import type { Message } from "@/types";
 
@@ -29,6 +30,48 @@ export interface ThreadState {
   isSending: boolean;
   sendError: string | null;
   clearSendError: () => void;
+
+  /** Sends a photo or video. Does not touch isSending: an upload takes
+   *  seconds, and text must not wait behind it. */
+  sendMedia: (asset: MediaAsset) => void;
+  /** Re-runs a failed media send under the same bubble. */
+  retryMedia: (messageId: string) => void;
+  /** Drops a failed media bubble. */
+  discardMedia: (messageId: string) => void;
+  /** Local state for media this session sent, keyed by message id (temp id
+   *  until the row is written, the real id after). */
+  localMedia: Record<string, LocalMedia>;
+}
+
+/** A view model, not a row: what the sender's own media bubble needs while
+ *  and after it uploads. Keeping the local file after success means the
+ *  sender's own photo never has to be signed and downloaded back. */
+export interface LocalMedia {
+  asset: MediaAsset;
+  status: "uploading" | "failed" | "sent";
+  /** 0-1. */
+  progress: number;
+  error: string | null;
+}
+
+/*
+* Def: reconcile
+* Desc: Swaps an optimistic row for the written one. The Realtime echo of the
+* same row can land before the insert's own response does; when it already
+* has, the optimistic row is dropped instead, so the message never appears
+* twice.
+* Return: the next message array.
+*/
+function reconcile(previous: Message[], tempId: string, written: Message): Message[] {
+  if (previous.some((m) => m.id === written.id)) {
+    return previous.filter((m) => m.id !== tempId);
+  }
+  return previous.map((m) => (m.id === tempId ? written : m));
+}
+
+/** A temp id for an optimistic row, never a real uuid. */
+function tempId(): string {
+  return `temp-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
 /*
@@ -57,6 +100,7 @@ export function useThread(
 
   const [isSending, setIsSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
+  const [localMedia, setLocalMedia] = useState<Record<string, LocalMedia>>({});
 
   useEffect(() => {
     let active = true;
@@ -137,14 +181,19 @@ export function useThread(
     // sending -- a second tap mid flight would race its own round trip.
     if (viewerId === null || recipientId === null || trimmed.length === 0 || isSending) return;
 
-    const tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const id = tempId();
 
     const optimistic: Message = {
-      id: tempId,
+      id,
       conversation_id: conversationId,
       sender_id: viewerId,
       recipient_id: recipientId,
       body: trimmed,
+      media_path: null,
+      media_kind: null,
+      media_width: null,
+      media_height: null,
+      media_duration_ms: null,
       created_at: new Date().toISOString(),
       read_at: null,
     };
@@ -158,16 +207,110 @@ export function useThread(
 
       if (result.error !== null) {
         setSendError(result.error);
-        setMessages((previous) => previous.filter((m) => m.id !== tempId));
+        setMessages((previous) => previous.filter((m) => m.id !== id));
         return;
       }
 
       // result.data is never null when error is null -- AsyncResult just
       // cannot say so to the compiler. Falling back to the optimistic row
       // keeps this branch safe without a non-null assertion.
-      setMessages((previous) =>
-        previous.map((m) => (m.id === tempId ? (result.data ?? optimistic) : m)),
-      );
+      setMessages((previous) => reconcile(previous, id, result.data ?? optimistic));
+    });
+  }
+
+  /*
+  * Def: uploadMedia
+  * Desc: Runs one media send for an optimistic row already in state, and
+  * reports progress into localMedia. Unlike text, a failure keeps the bubble
+  * and marks it failed -- picking the file again is not as cheap as retyping.
+  * On success the localMedia entry moves from the temp id to the real one.
+  * Return: nothing.
+  */
+  function uploadMedia(id: string, asset: MediaAsset) {
+    if (viewerId === null) return;
+
+    sendMediaMessage(db, conversationId, viewerId, asset, (progress) =>
+      setLocalMedia((previous) =>
+        previous[id] === undefined ? previous : { ...previous, [id]: { ...previous[id], progress } },
+      ),
+    ).then((result) => {
+      if (result.error !== null || result.data === null) {
+        setLocalMedia((previous) => ({
+          ...previous,
+          [id]: { asset, status: "failed", progress: 0, error: result.error },
+        }));
+        return;
+      }
+
+      const written = result.data;
+      setMessages((previous) => reconcile(previous, id, written));
+      setLocalMedia((previous) => {
+        const { [id]: _done, ...rest } = previous;
+        return { ...rest, [written.id]: { asset, status: "sent", progress: 1, error: null } };
+      });
+    });
+  }
+
+  /*
+  * Def: sendMedia
+  * Desc: Appends an optimistic media bubble sized from the asset, then
+  * uploads it. Waits for viewerId and recipientId, same as send().
+  * Return: nothing.
+  */
+  function sendMedia(asset: MediaAsset) {
+    if (viewerId === null || recipientId === null) return;
+
+    const id = tempId();
+    const optimistic: Message = {
+      id,
+      conversation_id: conversationId,
+      sender_id: viewerId,
+      recipient_id: recipientId,
+      body: "",
+      media_path: null,
+      media_kind: asset.kind,
+      media_width: asset.width,
+      media_height: asset.height,
+      media_duration_ms: asset.durationMs,
+      created_at: new Date().toISOString(),
+      read_at: null,
+    };
+
+    setMessages((previous) => [...previous, optimistic]);
+    setLocalMedia((previous) => ({
+      ...previous,
+      [id]: { asset, status: "uploading", progress: 0, error: null },
+    }));
+    uploadMedia(id, asset);
+  }
+
+  /*
+  * Def: retryMedia
+  * Desc: Re-runs a failed send under the same bubble. Ignores anything not
+  * currently failed, so a double tap cannot start two uploads.
+  * Return: nothing.
+  */
+  function retryMedia(id: string) {
+    const entry = localMedia[id];
+    if (entry === undefined || entry.status !== "failed") return;
+
+    setLocalMedia((previous) => ({
+      ...previous,
+      [id]: { ...entry, status: "uploading", progress: 0, error: null },
+    }));
+    uploadMedia(id, entry.asset);
+  }
+
+  /*
+  * Def: discardMedia
+  * Desc: Removes a failed media bubble and its local entry.
+  * Return: nothing.
+  */
+  function discardMedia(id: string) {
+    setMessages((previous) => previous.filter((m) => m.id !== id));
+    setLocalMedia((previous) => {
+      const { [id]: _gone, ...rest } = previous;
+      return rest;
     });
   }
 
@@ -176,5 +319,17 @@ export function useThread(
   }
 
   // No useCallback: reactCompiler is enabled and hand-memoising defeats it.
-  return { messages, isLoading, error, send, isSending, sendError, clearSendError };
+  return {
+    messages,
+    isLoading,
+    error,
+    send,
+    isSending,
+    sendError,
+    clearSendError,
+    sendMedia,
+    retryMedia,
+    discardMedia,
+    localMedia,
+  };
 }

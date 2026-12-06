@@ -1,7 +1,7 @@
 /*
  * Date: 2026-11-15
  * Barrel for domain types: listing.ts, database.ts (generated), profile.ts,
- * messaging.ts. Used by screens and components; import from "@/types", not
+ * messaging.ts, notification.ts. Used by screens and components; import from "@/types", not
  * the files in it.
 */
 
@@ -40,5 +40,9 @@ export type {
   Conversation,
   ConversationSummary,
   Message,
+  MessageMediaKind,
   MessagePreview,
+  ReportReason,
 } from "./messaging";
+
+export type { Notification, NotificationKind } from "./notification";

@@ -118,6 +118,61 @@ export type Database = {
           },
         ];
       };
+      conversation_mutes: {
+        Row: {
+          conversation_id: string;
+          created_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          conversation_id: string;
+          created_at?: string;
+          user_id: string;
+        };
+        Update: {
+          conversation_id?: string;
+          created_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "conversation_mutes_conversation_id_fkey";
+            columns: ["conversation_id"];
+            isOneToOne: false;
+            referencedRelation: "conversation_summaries";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "conversation_mutes_conversation_id_fkey";
+            columns: ["conversation_id"];
+            isOneToOne: false;
+            referencedRelation: "conversations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "conversation_mutes_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "my_profile";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "conversation_mutes_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "conversation_mutes_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "public_profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       conversations: {
         Row: {
           buyer_id: string;
@@ -555,16 +610,26 @@ export type Database = {
           conversation_id: string;
           created_at: string;
           id: string;
+          media_duration_ms: number | null;
+          media_height: number | null;
+          media_kind: Database["public"]["Enums"]["message_media_kind"] | null;
+          media_path: string | null;
+          media_width: number | null;
           read_at: string | null;
           recipient_id: string;
           sender_id: string;
         };
         ComputedFields: never;
         Insert: {
-          body: string;
+          body?: string;
           conversation_id: string;
           created_at?: string;
           id?: string;
+          media_duration_ms?: number | null;
+          media_height?: number | null;
+          media_kind?: Database["public"]["Enums"]["message_media_kind"] | null;
+          media_path?: string | null;
+          media_width?: number | null;
           read_at?: string | null;
           recipient_id: string;
           sender_id: string;
@@ -574,6 +639,11 @@ export type Database = {
           conversation_id?: string;
           created_at?: string;
           id?: string;
+          media_duration_ms?: number | null;
+          media_height?: number | null;
+          media_kind?: Database["public"]["Enums"]["message_media_kind"] | null;
+          media_path?: string | null;
+          media_width?: number | null;
           read_at?: string | null;
           recipient_id?: string;
           sender_id?: string;
@@ -631,6 +701,97 @@ export type Database = {
           {
             foreignKeyName: "messages_sender_id_fkey";
             columns: ["sender_id"];
+            isOneToOne: false;
+            referencedRelation: "public_profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      notifications: {
+        Row: {
+          actor_id: string | null;
+          body: string;
+          conversation_id: string | null;
+          created_at: string;
+          id: string;
+          kind: Database["public"]["Enums"]["notification_kind"];
+          read_at: string | null;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          actor_id?: string | null;
+          body?: string;
+          conversation_id?: string | null;
+          created_at?: string;
+          id?: string;
+          kind: Database["public"]["Enums"]["notification_kind"];
+          read_at?: string | null;
+          user_id: string;
+        };
+        Update: {
+          actor_id?: string | null;
+          body?: string;
+          conversation_id?: string | null;
+          created_at?: string;
+          id?: string;
+          kind?: Database["public"]["Enums"]["notification_kind"];
+          read_at?: string | null;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "notifications_actor_id_fkey";
+            columns: ["actor_id"];
+            isOneToOne: false;
+            referencedRelation: "my_profile";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "notifications_actor_id_fkey";
+            columns: ["actor_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "notifications_actor_id_fkey";
+            columns: ["actor_id"];
+            isOneToOne: false;
+            referencedRelation: "public_profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "notifications_conversation_id_fkey";
+            columns: ["conversation_id"];
+            isOneToOne: false;
+            referencedRelation: "conversation_summaries";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "notifications_conversation_id_fkey";
+            columns: ["conversation_id"];
+            isOneToOne: false;
+            referencedRelation: "conversations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "notifications_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "my_profile";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "notifications_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "notifications_user_id_fkey";
+            columns: ["user_id"];
             isOneToOne: false;
             referencedRelation: "public_profiles";
             referencedColumns: ["id"];
@@ -1057,6 +1218,7 @@ export type Database = {
           created_at: string;
           has_unread: boolean | null;
           id: string;
+          is_muted: boolean | null;
           last_message: Json | null;
           last_message_at: string;
           listing_id: string;
@@ -1396,12 +1558,21 @@ export type Database = {
       is_blocked_between: { Args: { p_one: string; p_other: string }; Returns: boolean };
       is_username_available: { Args: { p_username: string }; Returns: boolean };
       mark_conversation_read: { Args: { p_conversation_id: string }; Returns: number };
+      mark_notifications_read: { Args: Record<PropertyKey, never>; Returns: number };
       register_device: {
         Args: { p_expo_push_token: string; p_platform: string };
         Returns: undefined;
       };
       remove_listing: { Args: { p_listing_id: string }; Returns: undefined };
       renew_listing: { Args: { p_listing_id: string }; Returns: undefined };
+      report_and_block: {
+        Args: {
+          p_details?: string;
+          p_reason: Database["public"]["Enums"]["report_reason"];
+          p_user_id: string;
+        };
+        Returns: undefined;
+      };
       request_order: {
         Args: {
           p_listing_id: string;
@@ -1425,6 +1596,8 @@ export type Database = {
       campus: "nanaimo" | "cowichan" | "powell_river" | "parksville_qualicum";
       listing_condition: "new" | "like_new" | "good" | "fair" | "poor";
       listing_status: "draft" | "active" | "reserved" | "sold" | "removed" | "expired";
+      message_media_kind: "image" | "video";
+      notification_kind: "message" | "user_blocked";
       order_status: "requested" | "accepted" | "completed" | "declined" | "cancelled" | "expired";
       payment_method: "cash" | "etransfer";
       report_reason:
@@ -1558,6 +1731,8 @@ export const Constants = {
       campus: ["nanaimo", "cowichan", "powell_river", "parksville_qualicum"],
       listing_condition: ["new", "like_new", "good", "fair", "poor"],
       listing_status: ["draft", "active", "reserved", "sold", "removed", "expired"],
+      message_media_kind: ["image", "video"],
+      notification_kind: ["message", "user_blocked"],
       order_status: ["requested", "accepted", "completed", "declined", "cancelled", "expired"],
       payment_method: ["cash", "etransfer"],
       report_reason: [

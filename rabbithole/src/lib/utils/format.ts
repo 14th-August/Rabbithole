@@ -1,10 +1,10 @@
 /*
  * Date: 2026-10-30
- * Display formatters: price, rating, relative time, condition and campus.
- * Used by the Discover feed cards and its campus filter.
+ * Display formatters: price, rating, relative time, condition, campus, and
+ * message previews. Used by the feed cards, the inbox and the thread.
 */
 
-import type { Campus, ListingCondition, ListingStatus } from "@/types";
+import type { Campus, ListingCondition, ListingStatus, MessagePreview } from "@/types";
 
 /*
 * Def: formatPrice
@@ -193,4 +193,32 @@ export function formatClockTime(iso: string): string {
     hour: "numeric",
     minute: "2-digit",
   });
+}
+
+/*
+* Def: formatMessagePreview
+* Desc: The inbox line for a conversation's last message. A caption wins; a
+* bare attachment names its kind, since an empty body would otherwise render
+* as a blank row. notify_on_message() writes the same fallback into
+* notifications in SQL -- change both together.
+* Return: the preview text, or "No messages yet" for an empty thread.
+*/
+export function formatMessagePreview(preview: MessagePreview | null): string {
+  if (preview === null) return "No messages yet";
+  if (preview.body.trim().length > 0) return preview.body;
+  if (preview.media_kind === "video") return "Video";
+  if (preview.media_kind === "image") return "Photo";
+  return "";
+}
+
+/*
+* Def: formatDuration
+* Desc: A video length as m:ss, the form every player shows.
+* Return: e.g. "0:07", "1:30".
+*/
+export function formatDuration(ms: number): string {
+  const totalSeconds = Math.round(ms / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes}:${seconds.toString().padStart(2, "0")}`;
 }
