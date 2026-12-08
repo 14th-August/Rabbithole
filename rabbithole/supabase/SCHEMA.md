@@ -1,9 +1,9 @@
 # Schema
 
 The picture and the access rules. Column detail lives in
-`src/types/database.ts`. Read from the local stack on **2026-12-05**.
+`src/types/database.ts`. Read from the local stack on **2026-12-08**.
 
-**17 tables · 5 views · 33 foreign keys**, plus `private.reports` (written only
+**17 tables · 5 views · 35 foreign keys**, plus `private.reports` (written only
 by `submit_report` / `report_and_block`, readable by nobody).
 
 ## Entity relationships
@@ -23,6 +23,7 @@ erDiagram
     profiles ||--o{ conversation_mutes : "mutes"
     profiles ||--o{ message_media_cleanup : "cleans up"
 
+    categories ||--o{ categories : "parent of (unused)"
     categories ||--o{ listings : "primary"
     categories ||--o{ listing_categories : "also in"
 
