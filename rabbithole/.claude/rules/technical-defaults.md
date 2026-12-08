@@ -71,6 +71,11 @@ fail silently.
 - **Closed sets are unions**, not free text, so adding a member produces errors
   everywhere it must be handled.
 - **No behaviour in `src/types`.** Types only. Formatters and validators go in `src/lib`.
+- **Every new or recreated table, view or function states its grants.** Supabase's
+  default privileges give `anon` and `authenticated` everything on a new object,
+  so a migration revokes from `anon, public` (and `authenticated` where clients
+  must not write) before granting exactly what is needed -- column-level for
+  writes. Three holes so far came from leaving the defaults in place.
 
 ## Layering
 

@@ -16,10 +16,10 @@
 -- Tags
 -- ---------------------------------------------------------------------------
 
-drop view public.listing_detail;
+drop view if exists public.listing_detail;
 
-drop table public.listing_tags;
-drop table public.tags;
+drop table if exists public.listing_tags;
+drop table if exists public.tags;
 
 drop function if exists private.rate_limit_tag();
 
@@ -97,35 +97,60 @@ left join public.meetup_spots s on s.id = l.default_meetup_spot_id;
 comment on view public.listing_detail is
   'Detail sheet shape for ListingDetail. security_invoker = on is load-bearing: it keeps the listings RLS policy in force, same as listing_summaries.';
 
+-- A recreated view gets Supabase's default grants (anon included); restate
+-- the original lockdown from 20261116130000.
+revoke all on public.listing_detail from anon, public;
 grant select on public.listing_detail to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Textbooks: one category, no subjects
 -- ---------------------------------------------------------------------------
 
--- Primary category: a subject becomes Textbooks.
+-- Listings with a subject as a secondary category, before those rows go.
+create temp table subject_secondaries on commit drop as
+select distinct lc.listing_id
+  from public.listing_categories lc
+  join public.categories c on c.id = lc.category_id
+ where c.parent_category_id = '10000000-0000-4000-8000-000000000001';
+
+-- Delete subject secondaries first: inserting Textbooks before this would
+-- trip the three-secondary cap on a listing that already had three.
+delete from public.listing_categories lc
+ using public.categories c
+ where c.id = lc.category_id
+   and c.parent_category_id = '10000000-0000-4000-8000-000000000001';
+
+-- Primary category: a subject becomes Textbooks. A data move, not an edit:
+-- listings_touch would stamp updated_at as if the seller edited it, and
+-- listings_validate would re-check (and could refuse on) an unrelated,
+-- since-deactivated meetup spot.
+alter table public.listings disable trigger listings_touch;
+alter table public.listings disable trigger listings_validate;
+
 update public.listings l
    set category_id = c.parent_category_id
   from public.categories c
  where l.category_id = c.id
    and c.parent_category_id = '10000000-0000-4000-8000-000000000001';
 
--- Secondary categories: a subject becomes Textbooks, unless that is already
--- the listing's primary (the trigger forbids a secondary equal to the primary)
--- or already a secondary.
+alter table public.listings enable trigger listings_touch;
+alter table public.listings enable trigger listings_validate;
+
+-- Those listings get Textbooks as a secondary instead -- unless it is now
+-- their primary.
 insert into public.listing_categories (listing_id, category_id)
-select distinct lc.listing_id, '10000000-0000-4000-8000-000000000001'::uuid
-  from public.listing_categories lc
-  join public.categories c on c.id = lc.category_id
-  join public.listings l on l.id = lc.listing_id
- where c.parent_category_id = '10000000-0000-4000-8000-000000000001'
-   and l.category_id <> '10000000-0000-4000-8000-000000000001'
+select s.listing_id, '10000000-0000-4000-8000-000000000001'::uuid
+  from subject_secondaries s
+  join public.listings l on l.id = s.listing_id
+ where l.category_id <> '10000000-0000-4000-8000-000000000001'
 on conflict do nothing;
 
+-- A listing whose primary just became Textbooks may already have listed it as
+-- a secondary; a secondary never equals the primary.
 delete from public.listing_categories lc
- using public.categories c
- where c.id = lc.category_id
-   and c.parent_category_id = '10000000-0000-4000-8000-000000000001';
+ using public.listings l
+ where l.id = lc.listing_id
+   and lc.category_id = l.category_id;
 
 delete from public.categories
  where parent_category_id = '10000000-0000-4000-8000-000000000001';
