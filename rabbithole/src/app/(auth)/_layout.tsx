@@ -115,14 +115,14 @@ export default function AuthLayout() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: "#FFFFFF",
+    // Transparent: AppBackground's gradient shows through.
   },
   container: {
     flex: 1,
     paddingHorizontal: 16,
   },
   content: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: "transparent",
   },
   dismiss: {
     alignItems: "center",

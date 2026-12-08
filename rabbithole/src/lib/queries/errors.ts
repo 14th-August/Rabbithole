@@ -31,6 +31,9 @@ const MESSAGES: Record<string, string> = {
 
   // PostgREST: the JWT is expired or malformed.
   PGRST301: "Your session has expired. Please sign in again.",
+
+  // private.hit_rate_limit(): a per-user rate limit refused the write.
+  PT429: "You're doing that too quickly. Wait a moment, then try again.",
 };
 
 /*

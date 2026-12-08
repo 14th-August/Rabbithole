@@ -198,7 +198,8 @@ const styles = StyleSheet.create({
     textAlign: "center",
     fontSize: 24,
     lineHeight: 30,
-    fontWeight: "700",
+    // The VIU logo's serif. Each weight is its own family, so no fontWeight.
+    fontFamily: "BodoniModa_700Bold",
     letterSpacing: -0.3,
     // Primary text.
     color: "#12161D",
@@ -208,7 +209,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     fontSize: 14,
     lineHeight: 19,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     // Secondary text, a step down from the title above it.
     color: "#4C5566",
     marginTop: 4,
@@ -230,14 +231,14 @@ const styles = StyleSheet.create({
   footerText: {
     fontSize: 13,
     lineHeight: 18,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     // Secondary text - the sentence, not the link beside it.
     color: "#4C5566",
   },
   footerLink: {
     fontSize: 13,
     lineHeight: 18,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     // Brand blue. The same literal as the Button fill and the app icon.
     color: "#0165F2",
   },

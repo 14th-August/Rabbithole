@@ -64,7 +64,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     fontSize: 14,
     lineHeight: 19,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     // White, matching the rabbit, which is white on this screen in every case.
     color: "#FFFFFF",
     marginTop: 12,

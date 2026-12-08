@@ -33,8 +33,6 @@ import { supabase } from "@/lib/supabase";
 import { useSession } from "@/lib/verification";
 import type { Category, ListingSummary } from "@/types";
 
-/** Page background. */
-const SURFACE_PAGE = "#F7F8FA";
 
 /** Primary text. The empty state's heading. */
 const TEXT_PRIMARY = "#12161D";
@@ -243,7 +241,11 @@ export default function Discover() {
             onReset={resetFilters}
           />
 
-          <SearchField key={searchResetKey} onSearch={setSearch} />
+          <SearchField
+            key={searchResetKey}
+            // Trimmed here, so whitespace alone is "no search" and refetches nothing.
+            onSearch={(query) => setSearch(query.trim())}
+          />
         </View>
       </ScreenHeader>
 
@@ -408,7 +410,7 @@ function FeedBody({
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: SURFACE_PAGE,
+    // Transparent: AppBackground's gradient shows through.
   },
   controls: {
     flexDirection: "row",
@@ -443,7 +445,8 @@ const styles = StyleSheet.create({
   stateTitle: {
     fontSize: 20,
     lineHeight: 26,
-    fontWeight: "600",
+    // The VIU logo's serif. Each weight is its own family, so no fontWeight.
+    fontFamily: "BodoniModa_600SemiBold",
     letterSpacing: -0.2,
     color: TEXT_PRIMARY,
   },
@@ -451,7 +454,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     fontSize: 16,
     lineHeight: 22,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     color: TEXT_SECONDARY,
     marginTop: 8,
   },

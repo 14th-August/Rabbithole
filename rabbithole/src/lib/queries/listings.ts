@@ -6,6 +6,7 @@
 
 import type { Db } from "@/lib/supabase";
 import type { AsyncResult } from "@/lib/hooks";
+import { searchTokens } from "@/lib/utils";
 import type {
   Campus,
   Listing,
@@ -93,9 +94,10 @@ export interface ListingFeedOptions {
   /** How to order the page. Defaults to `newest`. */
   sort?: FeedSort;
 
-  /** Keyword match against `search_vector` (title weighted over description).
-   *  Trimmed; empty after trimming is treated the same as omitted. Matching
-   *  only -- results still order by `sort`, not by relevance. */
+  /** Search text. Every word must appear in the title or description, as
+   *  part of a word ("calc" finds "Calculus") or as a stemmed prefix
+   *  ("textbook" finds "textbooks"). No letters or digits is the same as omitted.
+   *  Matching only -- results still order by `sort`, not by relevance. */
   search?: string;
 }
 
@@ -174,16 +176,19 @@ export async function getListingFeed(
       ? categorised
       : categorised.lte("price_cents", options.maxPriceCents);
 
-  // Matching only, no relevance ordering -- PostgREST can't .order() by a
-  // computed rank, and ranking would need an RPC duplicating this view's own
-  // seller/meetup_spot/image SQL. Results still order by `sort` below.
-  const searched =
-    options.search === undefined || options.search.trim() === ""
-      ? capped
-      : capped.textSearch("search_vector", options.search.trim(), {
-          type: "websearch",
-          config: "english",
-        });
+  // One AND-ed group per word, each an OR of: a substring of the title or
+  // description (what makes "calc" find "Calculus" as you type -- full-text
+  // alone only matches whole stemmed words), or a stemmed prefix on
+  // search_vector (what lets "textbook" find "textbooks"). searchTokens leaves
+  // only letters and digits, so nothing in a token is filter syntax.
+  // Matching only, no relevance ordering: results still order by `sort`.
+  const searched = searchTokens(options.search ?? "").reduce(
+    (query, token) =>
+      query.or(
+        `title.ilike.*${token}*,description.ilike.*${token}*,search_vector.fts(english)."${token}:*"`,
+      ),
+    capped,
+  );
 
   const sort = SORTS[options.sort ?? "newest"];
 

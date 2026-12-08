@@ -208,8 +208,7 @@ function LoadingState() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    // Page background.
-    backgroundColor: "#F7F8FA",
+    // Transparent: AppBackground's gradient shows through.
   },
   state: {
     paddingHorizontal: 24,
@@ -225,7 +224,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     fontSize: 16,
     lineHeight: 22,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     color: TEXT_SECONDARY,
   },
   row: {
@@ -263,18 +262,18 @@ const styles = StyleSheet.create({
   avatarInitial: {
     fontSize: 15,
     lineHeight: 20,
-    fontWeight: "600",
+    fontFamily: "Figtree_600SemiBold",
     color: TEXT_PRIMARY,
   },
   sentence: {
     flex: 1,
     fontSize: 14,
     lineHeight: 19,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     color: TEXT_SECONDARY,
   },
   sentenceUnread: {
-    fontWeight: "600",
+    fontFamily: "Figtree_600SemiBold",
     color: TEXT_PRIMARY,
   },
   meta: {
@@ -284,7 +283,7 @@ const styles = StyleSheet.create({
   age: {
     fontSize: 13,
     lineHeight: 18,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     // Tertiary / labels.
     color: "#6B7688",
   },

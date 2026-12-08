@@ -147,7 +147,8 @@ const styles = StyleSheet.create({
     textAlign: "center",
     fontSize: 24,
     lineHeight: 30,
-    fontWeight: "700",
+    // The VIU logo's serif. Each weight is its own family, so no fontWeight.
+    fontFamily: "BodoniModa_700Bold",
     letterSpacing: -0.3,
     // Primary text.
     color: "#12161D",
@@ -156,7 +157,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     fontSize: 14,
     lineHeight: 19,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     // Secondary text, a step down from the name above it.
     color: "#4C5566",
     marginTop: 4,
@@ -182,7 +183,7 @@ const styles = StyleSheet.create({
   rowLabel: {
     fontSize: 14,
     lineHeight: 19,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     // Tertiary text - the label is the quieter half of the row.
     color: "#6B7688",
   },
@@ -192,7 +193,7 @@ const styles = StyleSheet.create({
     textAlign: "right",
     fontSize: 14,
     lineHeight: 19,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     // Primary text - the value is what the row is for.
     color: "#12161D",
   },
@@ -200,7 +201,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     fontSize: 13,
     lineHeight: 18,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     // Error red, matching the inline field errors elsewhere in the app.
     color: "#DC2626",
     marginTop: 16,
@@ -215,7 +216,7 @@ const styles = StyleSheet.create({
   signOutLabel: {
     fontSize: 15,
     lineHeight: 20,
-    fontWeight: "500",
+    fontFamily: "Figtree_500Medium",
     // Error red. Signing out is destructive and has no undo, which is why this
     // is not the brand blue every other action wears.
     color: "#DC2626",

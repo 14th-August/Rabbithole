@@ -281,7 +281,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 16,
     lineHeight: 22,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     color: TEXT_PRIMARY,
   },
   pillPlaceholder: {
@@ -309,7 +309,8 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
     fontSize: 20,
     lineHeight: 26,
-    fontWeight: "600",
+    // The VIU logo's serif. Each weight is its own family, so no fontWeight.
+    fontFamily: "BodoniModa_600SemiBold",
     letterSpacing: -0.2,
     color: TEXT_PRIMARY,
   },
@@ -340,11 +341,11 @@ const styles = StyleSheet.create({
   rowLabel: {
     fontSize: 16,
     lineHeight: 22,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     color: TEXT_PRIMARY,
   },
   rowLabelChosen: {
-    fontWeight: "600",
+    fontFamily: "Figtree_600SemiBold",
     // Also read back by the checkmark `color` prop.
     color: BRAND_SELECTED,
   },
@@ -352,7 +353,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
     fontSize: 13,
     lineHeight: 18,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     color: TEXT_TERTIARY,
   },
 });

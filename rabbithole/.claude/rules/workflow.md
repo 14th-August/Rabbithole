@@ -88,6 +88,10 @@ Naming an agent explicitly always overrides this table.
 | "how do I build X", "where should this go", starting any feature — the question is how to implement something that does not exist yet | `code-mentor` | An implementation brief: where it goes, what to reuse, the skeleton, the trade-offs, and the one first step. No code. |
 | "what does this file do", "why is it written this way", "explain", "teach me" — about code that already exists | `code-tutor` | An explanation pitched at someone learning the stack. No edits. |
 | "write tests", "add a regression test", a bug that needs one, harness setup | `test-engineer` | Test files, run. Never edits app code to make them pass. |
+| "is this secure", "audit", "check for vulnerabilities" — or a merge touching migrations, policies, RPCs or auth just landed | `security-auditor` | Severity-ranked findings, each with a rolled-back proof or marked suspected. No edits. |
+| "stress test", "will this scale", "load test", "what should we build to grow" | `scale-analyst` | Measurements, ranked bottlenecks, and what to build next. No edits. |
+| An implementation just landed, or "verify this", "prove it works" | `feature-verifier` | A PASS/FAIL table per acceptance case, with evidence from the real code path. No edits. |
+| "test the UI", "try to break the screens", rapid taps, overlap, slow-network or edge-case UI checks | `ui-tester` | Findings with screenshots and repro timings, from the web build in headless Chrome. No edits. |
 | "can Claude Code…", hooks, slash commands, MCP, settings, keybindings, Agent SDK, Claude API | `claude-code-guide` | An answer from current docs rather than model memory. |
 | "where is X", "which files do Y" — a sweep across many files where only the conclusion matters | `Explore` | Locations and a conclusion, not file dumps. |
 | Daily orientation | `/daily-brief` | — |

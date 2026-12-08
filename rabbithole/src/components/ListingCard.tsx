@@ -188,7 +188,7 @@ const styles = StyleSheet.create({
   chipLabel: {
     fontSize: 12,
     lineHeight: 16,
-    fontWeight: "600",
+    fontFamily: "Figtree_600SemiBold",
     color: TEXT_PRIMARY,
   },
   body: {
@@ -205,7 +205,7 @@ const styles = StyleSheet.create({
   statusLabel: {
     fontSize: 12,
     lineHeight: 16,
-    fontWeight: "600",
+    fontFamily: "Figtree_600SemiBold",
     color: TEXT_TERTIARY,
   },
   cardTitle: {
@@ -215,7 +215,8 @@ const styles = StyleSheet.create({
     minHeight: 44,
     fontSize: 17,
     lineHeight: 22,
-    fontWeight: "600",
+    // The VIU logo's serif. Each weight is its own family, so no fontWeight.
+    fontFamily: "BodoniModa_600SemiBold",
     color: TEXT_PRIMARY,
   },
   metaLine: {
@@ -228,7 +229,7 @@ const styles = StyleSheet.create({
   campus: {
     fontSize: 13,
     lineHeight: 18,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     color: TEXT_TERTIARY,
   },
   price: {
@@ -237,7 +238,7 @@ const styles = StyleSheet.create({
     marginLeft: "auto",
     fontSize: 15,
     lineHeight: 20,
-    fontWeight: "600",
+    fontFamily: "Figtree_600SemiBold",
     color: TEXT_PRIMARY,
   },
 });

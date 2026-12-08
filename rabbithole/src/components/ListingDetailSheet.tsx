@@ -354,13 +354,14 @@ const styles = StyleSheet.create({
   stateText: {
     fontSize: 16,
     lineHeight: 22,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     color: TEXT_SECONDARY,
   },
   title: {
     fontSize: 20,
     lineHeight: 26,
-    fontWeight: "600",
+    // The VIU logo's serif. Each weight is its own family, so no fontWeight.
+    fontFamily: "BodoniModa_600SemiBold",
     letterSpacing: -0.2,
     color: TEXT_PRIMARY,
   },
@@ -397,7 +398,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     fontSize: 14,
     lineHeight: 19,
-    fontWeight: "600",
+    fontFamily: "Figtree_600SemiBold",
     color: TEXT_PRIMARY,
   },
   price: {
@@ -405,13 +406,13 @@ const styles = StyleSheet.create({
     textAlign: "right",
     fontSize: 20,
     lineHeight: 26,
-    fontWeight: "700",
+    fontFamily: "Figtree_700Bold",
     color: TEXT_PRIMARY,
   },
   description: {
     fontSize: 16,
     lineHeight: 22,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     color: TEXT_SECONDARY,
   },
   section: {
@@ -420,19 +421,19 @@ const styles = StyleSheet.create({
   sectionLabel: {
     fontSize: 13,
     lineHeight: 18,
-    fontWeight: "600",
+    fontFamily: "Figtree_600SemiBold",
     color: TEXT_TERTIARY,
   },
   meetupName: {
     fontSize: 16,
     lineHeight: 22,
-    fontWeight: "600",
+    fontFamily: "Figtree_600SemiBold",
     color: TEXT_PRIMARY,
   },
   meetupDescription: {
     fontSize: 14,
     lineHeight: 19,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     color: TEXT_SECONDARY,
   },
   infoRows: {
@@ -445,13 +446,13 @@ const styles = StyleSheet.create({
   infoLabel: {
     fontSize: 13,
     lineHeight: 18,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     color: TEXT_TERTIARY,
   },
   infoValue: {
     fontSize: 14,
     lineHeight: 19,
-    fontWeight: "600",
+    fontFamily: "Figtree_600SemiBold",
     color: TEXT_PRIMARY,
   },
   tagRow: {
@@ -468,14 +469,14 @@ const styles = StyleSheet.create({
   tagLabel: {
     fontSize: 13,
     lineHeight: 18,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     color: TEXT_SECONDARY,
   },
   sellerUsername: {
     flex: 1,
     fontSize: 15,
     lineHeight: 20,
-    fontWeight: "500",
+    fontFamily: "Figtree_500Medium",
     color: TEXT_PRIMARY,
   },
   messageSellerBlock: {

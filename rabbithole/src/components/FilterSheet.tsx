@@ -528,14 +528,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     fontSize: 20,
     lineHeight: 26,
-    fontWeight: "600",
+    // The VIU logo's serif. Each weight is its own family, so no fontWeight.
+    fontFamily: "BodoniModa_600SemiBold",
     letterSpacing: -0.2,
     color: TEXT_PRIMARY,
   },
   reset: {
     fontSize: 15,
     lineHeight: 20,
-    fontWeight: "500",
+    fontFamily: "Figtree_500Medium",
     color: BRAND,
   },
   sheetList: {
@@ -561,7 +562,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 16,
     lineHeight: 22,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     color: TEXT_PRIMARY,
   },
   rowNested: {
@@ -569,7 +570,7 @@ const styles = StyleSheet.create({
     paddingLeft: 20,
   },
   rowLabelChosen: {
-    fontWeight: "600",
+    fontFamily: "Figtree_600SemiBold",
     // Also read back by the checkmark `color` prop.
     color: BRAND_SELECTED,
   },
@@ -579,7 +580,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     fontSize: 15,
     lineHeight: 20,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     color: TEXT_TERTIARY,
   },
   slider: {
@@ -597,7 +598,7 @@ const styles = StyleSheet.create({
   sliderLabel: {
     fontSize: 16,
     lineHeight: 22,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     color: TEXT_PRIMARY,
   },
   sliderValue: {
@@ -605,7 +606,7 @@ const styles = StyleSheet.create({
     // chosen row does rather than sitting back like a hint.
     fontSize: 16,
     lineHeight: 22,
-    fontWeight: "600",
+    fontFamily: "Figtree_600SemiBold",
     color: BRAND_SELECTED,
   },
   sliderHost: {
@@ -618,7 +619,7 @@ const styles = StyleSheet.create({
   sliderBound: {
     fontSize: 13,
     lineHeight: 18,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     color: TEXT_TERTIARY,
   },
   message: {
@@ -628,7 +629,7 @@ const styles = StyleSheet.create({
   messageText: {
     fontSize: 14,
     lineHeight: 19,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     color: TEXT_TERTIARY,
   },
 });

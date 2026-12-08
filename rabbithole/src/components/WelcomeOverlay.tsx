@@ -115,7 +115,8 @@ const styles = StyleSheet.create({
     textAlign: "center",
     fontSize: 24,
     lineHeight: 30,
-    fontWeight: "700",
+    // The VIU logo's serif. Each weight is its own family, so no fontWeight.
+    fontFamily: "BodoniModa_700Bold",
     letterSpacing: -0.3,
     // White, matching the rabbit above it.
     color: "#FFFFFF",

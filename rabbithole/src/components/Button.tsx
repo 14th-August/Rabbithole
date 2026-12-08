@@ -121,13 +121,13 @@ const styles = StyleSheet.create({
   primaryLabel: {
     fontSize: 16,
     lineHeight: 22,
-    fontWeight: "600",
+    fontFamily: "Figtree_600SemiBold",
     color: ON_BRAND,
   },
   ghostLabel: {
     fontSize: 13,
     lineHeight: 18,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     color: BRAND,
   },
   ghostLabelDisabled: {

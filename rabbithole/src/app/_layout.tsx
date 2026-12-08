@@ -4,10 +4,20 @@
  * Every screen in src/app renders inside this.
 */
 
+import { BodoniModa_600SemiBold, BodoniModa_700Bold } from "@expo-google-fonts/bodoni-moda";
+import {
+  Figtree_400Regular,
+  Figtree_400Regular_Italic,
+  Figtree_500Medium,
+  Figtree_600SemiBold,
+  Figtree_700Bold,
+} from "@expo-google-fonts/figtree";
+import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import { StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
+import { AppBackground } from "@/components/AppBackground";
 import { BootScreen } from "@/components/BootScreen";
 import { WelcomeOverlay } from "@/components/WelcomeOverlay";
 import { SessionProvider, useSession } from "@/lib/verification";
@@ -26,6 +36,7 @@ import { SessionProvider, useSession } from "@/lib/verification";
 export default function RootLayout() {
   return (
     <GestureHandlerRootView style={styles.gestureRoot}>
+      <AppBackground />
       <SessionProvider>
         <RootNavigator />
       </SessionProvider>
@@ -48,9 +59,23 @@ function RootNavigator() {
      off disk yet. */
   const { session, profile, isLoading } = useSession();
 
+  // The headings' serif (the VIU logo's) and Figtree for everything else (the
+  // nearest free match to viu.ca's Proxima Nova). Held behind the boot screen
+  // so no text draws in the system font and then jumps; a load error falls
+  // back to the system font rather than holding the app on the splash.
+  const [fontsLoaded, fontError] = useFonts({
+    BodoniModa_600SemiBold,
+    BodoniModa_700Bold,
+    Figtree_400Regular,
+    Figtree_400Regular_Italic,
+    Figtree_500Medium,
+    Figtree_600SemiBold,
+    Figtree_700Bold,
+  });
+
   // That read is asynchronous, so rendering the navigator first would show the
   // sign-in screen for a frame and then yank a signed-in user out of it.
-  if (isLoading) {
+  if (isLoading || (!fontsLoaded && fontError === null)) {
     return <BootScreen />;
   }
 
@@ -93,6 +118,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    backgroundColor: "#F7F8FA",
+    // Transparent, so the one AppBackground behind the navigator shows on
+    // every screen; a page only paints where it means a surface (a card).
+    backgroundColor: "transparent",
   },
 });

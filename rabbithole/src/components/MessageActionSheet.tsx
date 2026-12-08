@@ -152,7 +152,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     fontSize: 14,
     lineHeight: 19,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     // Secondary text.
     color: "#4C5566",
   },
@@ -174,7 +174,7 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 16,
     lineHeight: 22,
-    fontWeight: "500",
+    fontFamily: "Figtree_500Medium",
   },
   normal: {
     color: TEXT_PRIMARY,

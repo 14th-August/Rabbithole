@@ -5,7 +5,7 @@
 */
 
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { Field } from "@/components/Field";
@@ -13,9 +13,10 @@ import { Field } from "@/components/Field";
 /** Placeholder grey. The glyph and the invitation beside it are one thing. */
 const PLACEHOLDER = "#9AA4B4";
 
-/** How long typing has to stop before a search actually fires. No existing
- *  debounce precedent in this codebase to match -- this is a first. */
-const DEBOUNCE_MS = 350;
+/** How long typing has to stop before a search fires. Short enough that
+ *  results follow the typing ("Calc" shows the calculus book as you type it),
+ *  long enough not to send a request per keystroke. */
+const DEBOUNCE_MS = 250;
 
 /** What {@link SearchField} needs. */
 export interface SearchFieldProps {
@@ -34,6 +35,15 @@ export interface SearchFieldProps {
 export function SearchField({ onSearch }: SearchFieldProps) {
   const [text, setText] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // "Clear filters" remounts this box; a timer left running would fire the
+  // old text into the cleared feed a moment later.
+  useEffect(
+    () => () => {
+      if (timer.current !== null) clearTimeout(timer.current);
+    },
+    [],
+  );
 
   function handleChangeText(value: string) {
     setText(value);
