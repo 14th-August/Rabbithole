@@ -48,42 +48,13 @@ const GRID_INSET = 64;
 
 /*
 * Def: toCategoryOptions
-* Desc: The whole two-level taxonomy as sheet rows -- each parent followed by
-* its children, which carry depth 1 so the flat list reads as a tree. Both
-* levels are selectable because listings sit on the leaves: filing is done at
-* Biology, not at Textbooks. The "All categories" entry is not here; it maps to
-* `null` rather than an id, so FilterSheet renders it itself.
-* Return: one option per category, parents in `position` order.
+* Desc: The categories as sheet rows. The taxonomy is flat -- Textbooks has no
+* subjects since 20261207170000. The "All categories" entry is not here; it
+* maps to `null` rather than an id, so FilterSheet renders it itself.
+* Return: one option per category, in `position` order.
 */
 function toCategoryOptions(rows: readonly Category[]): SelectOption<string>[] {
-  const parents = rows.filter((row) => row.parent_category_id === null);
-
-  return parents.flatMap((parent) => [
-    { value: parent.id, label: parent.name },
-    ...rows
-      .filter((row) => row.parent_category_id === parent.id)
-      .map((child) => ({ value: child.id, label: child.name, depth: 1 })),
-  ]);
-}
-
-/*
-* Def: categoryIdsFor
-* Desc: The ids a chosen category should match. Choosing a parent has to mean
-* "this and its children" -- nothing is filed under Textbooks itself, so an
-* exact match on it returns an empty feed.
-* Return: the chosen id plus any children, or undefined for every category.
-*/
-function categoryIdsFor(
-  categoryId: string | null,
-  rows: readonly Category[],
-): readonly string[] | undefined {
-  if (categoryId === null) return undefined;
-
-  const children = rows
-    .filter((row) => row.parent_category_id === categoryId)
-    .map((row) => row.id);
-
-  return [categoryId, ...children];
+  return rows.map((row) => ({ value: row.id, label: row.name }));
 }
 
 /*
@@ -166,10 +137,7 @@ export default function Discover() {
         page,
         sort,
         campus: campus === "all" ? undefined : campus,
-        // Derived from the loaded tree rather than listed in the deps: a
-        // category can only be chosen from the sheet, which has no rows until
-        // the tree has landed, so this is never stale when it is non-null.
-        categoryIds: categoryIdsFor(categoryId, categories?.data ?? []),
+        categoryIds: categoryId === null ? undefined : [categoryId],
         // Dollars in, cents out. `?? undefined` rather than `|| undefined`:
         // a cap of 0 is free-only and must survive the conversion.
         maxPriceCents: maxPrice === null ? undefined : maxPrice * 100,

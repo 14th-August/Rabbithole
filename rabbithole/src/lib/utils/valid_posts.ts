@@ -1,7 +1,7 @@
 /*
  * Date: 2026-10-30
  * Create-form checks that run before a listing is worth sending: validateListing,
- * parsePriceToCents, normalizeTag, clampPriceInput.
+ * parsePriceToCents, clampPriceInput.
  * Used by create.tsx, before a round trip is spent.
 */
 
@@ -69,11 +69,6 @@ const PICKUP_HINT_MAX = 200;
  *  typos, not expensive items -- an unbounded field once produced an $8.8
  *  million listing. Moving it means moving the constraint too. */
 const PRICE_MAX_CENTS = 10_000_000;
-
-/** Mirrors the CHECK on `tags.name`. Lowercase is not a style choice: the
- *  CHECK's `~` has no citext overload, so it matches case-sensitively even
- *  though the column itself is case-insensitive. */
-const TAG = /^[a-z0-9][a-z0-9-]{0,29}$/;
 
 /*
 * Def: validateListing
@@ -162,18 +157,6 @@ export function parsePriceToCents(value: string): number | null {
   // rounding happening to be right.
   const [whole, fraction = ""] = cleaned.split(".");
   return Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
-}
-
-/*
-* Def: normalizeTag
-* Desc: Cleans a typed tag into something the database will accept. Forgiving
-* first -- trims, lowercases, turns whitespace into hyphens. Strict after:
-* anything the CHECK would refuse comes back null rather than mangled.
-* Return: the normalised tag, or null when the text cannot become one.
-*/
-export function normalizeTag(value: string): string | null {
-  const tag = value.trim().toLowerCase().replace(/\s+/g, "-");
-  return TAG.test(tag) ? tag : null;
 }
 
 /*

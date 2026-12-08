@@ -54,12 +54,6 @@ export interface SelectOption<T extends string> {
    */
   hint?: string | null;
 
-  /**
-   * Nesting level, 0 or 1. Indents the row so a two-level category tree reads
-   * as a tree in a flat list. The tree is capped at two levels by trigger, so
-   * there is no third value to handle.
-   */
-  depth?: number;
 }
 
 /** Props for {@link Select}. */
@@ -225,7 +219,7 @@ function SelectRow<T extends string>({ option, isChosen, onPress }: SelectRowPro
       onPress={onPress}
       accessibilityRole="radio"
       accessibilityState={{ checked: isChosen }}
-      style={[styles.row, option.depth ? styles.rowNested : null]}
+      style={styles.row}
     >
       <View style={styles.rowText}>
         <Text style={[styles.rowLabel, isChosen ? styles.rowLabelChosen : null]}>
@@ -330,10 +324,6 @@ const styles = StyleSheet.create({
     gap: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: HAIRLINE,
-  },
-  rowNested: {
-    // A child category, indented so a flat list still reads as a tree.
-    paddingLeft: 20,
   },
   rowText: {
     flex: 1,

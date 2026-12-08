@@ -200,25 +200,15 @@ insert into public.meetup_spots (id, campus, name, description, is_active) value
 -- Categories
 -- ---------------------------------------------------------------------------
 
--- The eleven categories are reference data and ship in the migration
--- 20261003090100_reference_data.sql — clients can only ever read this table,
+-- The seven categories are reference data and ship in the migrations
+-- 20261003090100_reference_data.sql (Textbooks' subjects were folded into it
+-- by 20261207170000) — clients can only ever read this table,
 -- so a database without them has a Post Listing screen that cannot submit.
 --
 -- Nothing is inserted here. The fixtures below reference those rows by the
 -- same ids the migration assigns. `clothing` deliberately ends up with no
 -- listings at all: a browsed category with nothing in it must read as quiet,
 -- not broken.
-
--- ---------------------------------------------------------------------------
--- Tags
--- ---------------------------------------------------------------------------
-
-insert into public.tags (id, name) values
-  ('60000000-0000-4000-8000-000000000001', 'biol121'),
-  ('60000000-0000-4000-8000-000000000002', 'math121'),
-  ('60000000-0000-4000-8000-000000000003', 'chem231'),
-  ('60000000-0000-4000-8000-000000000004', 'nursing-bsn'),
-  ('60000000-0000-4000-8000-000000000005', 'residence');
 
 -- ---------------------------------------------------------------------------
 -- Listings
@@ -234,7 +224,7 @@ insert into public.listings
    bumped_at, expires_at, created_at, sold_at)
 values
   ('20000000-0000-4000-8000-000000000001',
-   '00000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000011',
+   '00000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001',
    '50000000-0000-4000-8000-000000000001',
    'Campbell Biology, 12th Edition',
    'Used for BIOL 121/122. Binding is solid, no loose pages. Some highlighting in the first four chapters, nothing after that. Access code is expired — buy it for the text, not the online component.',
@@ -243,7 +233,7 @@ values
    now() - interval '3 days', now() + interval '27 days', now() - interval '3 days', null),
 
   ('20000000-0000-4000-8000-000000000002',
-   '00000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000012',
+   '00000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001',
    '50000000-0000-4000-8000-000000000003',
    'Calculus: Early Transcendentals (Stewart, 9e)',
    'Barely opened — I dropped MATH 121 three weeks in. No writing anywhere. Comes with the solutions manual.',
@@ -287,7 +277,7 @@ values
   -- survives this one it survives most things. ~151 characters, which is why
   -- title allows 200.
   ('20000000-0000-4000-8000-000000000006',
-   '00000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000014',
+   '00000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000001',
    '50000000-0000-4000-8000-000000000005',
    'Nursing 2nd Year Bundle — Med-Surg, Pharmacology, Health Assessment and Clinical Skills textbooks, all required editions for the 2026/27 VIU BSN program',
    E'Selling the complete second-year set together because splitting it isn''t worth the hassle. Every book is the edition on the current syllabus, so nothing here is about to be replaced.\n\nMed-Surg and Pharmacology are in the best shape — light highlighting, no bent covers. Health Assessment has a coffee ring on the back cover and some dog-eared pages in the cardiac chapters. Clinical Skills has my notes pencilled in the margins throughout; some people find that useful and some hate it, so factor that in.\n\nBought new for just over $700. Firm on the price for the full set, but I''ll listen to reasonable offers if you''re taking all four today. I can meet most weekday afternoons on the Cowichan campus.',
@@ -298,7 +288,7 @@ values
   -- Sold, with sold_at set and a completed order behind it. Should not appear
   -- in the feed, and IS the thing that makes two reviews legal further down.
   ('20000000-0000-4000-8000-000000000007',
-   '00000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000013',
+   '00000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001',
    '50000000-0000-4000-8000-000000000003',
    'Organic Chemistry (Klein, 4th Edition)',
    'Standard CHEM 231 text. Good condition, a few sticky tabs left in.',
@@ -310,7 +300,7 @@ values
   -- No images, no pickup hint, no meetup spot, and on a campus the current
   -- user is not at. Four independent null-or-distant paths in one card.
   ('20000000-0000-4000-8000-000000000008',
-   '00000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000015',
+   '00000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000001',
    null,
    'PSYC 111 full lecture notes (printed)',
    'Complete set from last semester, hole-punched and organised by week. Got an A- if that means anything.',
@@ -378,13 +368,6 @@ insert into public.listing_categories (listing_id, category_id) values
   ('20000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000005'),
   ('20000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000002'),
   ('20000000-0000-4000-8000-000000000011', '10000000-0000-4000-8000-000000000006');
-
-insert into public.listing_tags (listing_id, tag_id) values
-  ('20000000-0000-4000-8000-000000000001', '60000000-0000-4000-8000-000000000001'),
-  ('20000000-0000-4000-8000-000000000002', '60000000-0000-4000-8000-000000000002'),
-  ('20000000-0000-4000-8000-000000000004', '60000000-0000-4000-8000-000000000005'),
-  ('20000000-0000-4000-8000-000000000006', '60000000-0000-4000-8000-000000000004'),
-  ('20000000-0000-4000-8000-000000000007', '60000000-0000-4000-8000-000000000003');
 
 -- ---------------------------------------------------------------------------
 -- Listing images

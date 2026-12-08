@@ -3,7 +3,7 @@
 The picture and the access rules. Column detail lives in
 `src/types/database.ts`. Read from the local stack on **2026-12-05**.
 
-**19 tables · 5 views · 35 foreign keys**, plus `private.reports` (written only
+**17 tables · 5 views · 33 foreign keys**, plus `private.reports` (written only
 by `submit_report` / `report_and_block`, readable by nobody).
 
 ## Entity relationships
@@ -23,17 +23,14 @@ erDiagram
     profiles ||--o{ conversation_mutes : "mutes"
     profiles ||--o{ message_media_cleanup : "cleans up"
 
-    categories ||--o{ categories : "parent of"
     categories ||--o{ listings : "primary"
     categories ||--o{ listing_categories : "also in"
-    tags ||--o{ listing_tags : "applied"
 
     meetup_spots ||--o{ listings : "default spot"
     meetup_spots ||--o{ orders : "handoff at"
 
     listings ||--o{ listing_images : "photos"
-    listings ||--o{ listing_categories : "tagged"
-    listings ||--o{ listing_tags : "tagged"
+    listings ||--o{ listing_categories : "filed in"
     listings ||--o{ saved_listings : "saved as"
     listings ||--o{ conversations : "about"
     listings ||--o{ orders : "ordered as"
@@ -89,7 +86,7 @@ auth hook) is revoked from clients.
   same treatment -- Supabase's default grant is every column.
 - **Per-user rate limits** live in `private.rate_limits`, checked by `a0_*`
   BEFORE triggers (messages, new conversations, listings, renewals, reports,
-  edits, handoff confirms, tags, storage uploads). `report_and_block` always
+  edits, handoff confirms, storage uploads). `report_and_block` always
   blocks, even past the report limit. A refusal is SQLSTATE `PT429`. Auth (sign-up, OTP,
   email) is limited by GoTrue settings, not here.
 - **Removing a listing keeps evidence.** Its threads are archived and reports
@@ -112,6 +109,8 @@ auth hook) is revoked from clients.
   expired. Sort on `bumped_at`, never `created_at`.
 - **A write blocked by RLS reports no error** — zero rows is the only sign.
   `requireWrite` checks it.
+- **Categories are flat.** Textbooks has no subjects (folded in by
+  `20261207170000`); `parent_category_id` stays but is unused. There are no tags.
 - **Money is integer cents; time is an ISO string.**
 
 ## Keeping this true

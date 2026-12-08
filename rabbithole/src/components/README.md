@@ -14,7 +14,7 @@ block and takes its content through props. A component that imports from
 route and pass the data down.
 
 Fifteen live here. `Button`, `Field` and `FieldError` are shared by all three auth
-screens; `Chips`, `Select`, `PhotoPicker` and `TagInput` are the Create form's inputs;
+screens; `Chips`, `Select` and `PhotoPicker` are the Create form's inputs;
 `FilterSheet` is Discover's; `ListingCard`, `FeedSkeleton` and `SaveButton` build the
 grid that Discover and Saved both render; `ScreenHeader` is the pinned top header
 every tab screen wears; `MessageBox` is one conversation row in Messages; and
@@ -47,7 +47,6 @@ to answer rather than a prop three callers would have to thread.
 | `FeedSkeleton` | The grid's loading state, four cards in two rows. Pass `inset={false}` when a list already supplies the grid padding. |
 | `SaveButton` | The heart over a listing photo. A 28pt circle with a `hitSlop` to the 44pt floor, so it clears the tap-target minimum without breaking its height parity with the condition chip. |
 | `PhotoPicker` | The photo well. Camera or library, a cap passed in as a prop, cover badge on the first. Holds nothing — the screen owns the array. |
-| `TagInput` | Free-text tags, normalised on the way in. The only taxonomy a user creates, because `categories` is read-only to clients and `tags` is not. |
 | `ScreenHeader` | The pinned top header every tab screen wears — the title row, clearing the bell and profile glyphs `(tabs)/_layout.tsx` floats over every screen. Takes an optional `children` for controls beneath the title, the way Discover's filter and search sit under it. |
 | `MessageBox` | One conversation row in the Messages inbox — full width, edge to edge, not a bordered card. Avatar, username and last message on the left; the listing title and date on the right. UI only so far — `onPress` is accepted but unused until a thread screen exists. |
 | `ConversationMenu` | A thread's ⋮ dropdown — see details, see profile, mute, mark sold/received, report — and the report-reason step it swaps to. Presentational; the screen owns every action. |
@@ -73,7 +72,7 @@ Two things that fell out of the extraction and are worth keeping:
 
 ## A deliberate exception to the second-use rule
 
-`Chips`, `Select`, `PhotoPicker` and `TagInput` landed with **one** screen using them, which the rule at the top of this
+`Chips`, `Select` and `PhotoPicker` landed with **one** screen using them, which the rule at the top of this
 file says should have kept it inside `create.tsx`. That was a decision, not an
 oversight, and the reason is worth keeping:
 

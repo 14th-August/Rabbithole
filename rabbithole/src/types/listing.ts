@@ -61,13 +61,6 @@ export interface Category {
   position: number;
 }
 
-/** A row of `tags`. User-minted, free-form within the slug-like CHECK --
- *  just id and name, mirroring the table exactly. */
-export interface Tag {
-  id: string;
-  name: string;
-}
-
 export interface ListingImage {
   id: string;
   listing_id: string;
@@ -208,8 +201,5 @@ export interface ListingDetail extends Omit<Listing, "default_meetup_spot_id"> {
   /** Every photo, ordered by `position` ascending. Empty array for a
    *  listing with no photos. */
   images: ListingImage[];
-  /** Every tag attached to the listing, ordered by name. Empty array for an
-   *  untagged listing. */
-  tags: Tag[];
   is_saved: boolean;
 }
