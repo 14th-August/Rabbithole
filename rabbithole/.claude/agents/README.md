@@ -13,8 +13,12 @@ the `Agent` tool, or asked for by name ("use the code-tutor subagent").
 | `code-tutor` | Explains files, patterns, and stack concepts that already exist | Read, Glob, Grep, WebFetch | opus | **No** |
 | `requirements-checker` | Checks a proposal or spec against the rules, the schema, and itself — before it is built | Read, Glob, Grep, Bash, Claude Docs (read) | opus (high) | **No** |
 | `test-engineer` | Writes and runs tests; sets up the harness | Read, Write, Edit, Glob, Grep, Bash | sonnet (high) | Tests only |
+| `security-auditor` | Hunts vulnerabilities in recent changes and proves them against the local stack | Read, Glob, Grep, Bash | opus (high) | **No** |
+| `scale-analyst` | Stress-tests and diagnoses at scale; recommends what to build to grow | Read, Glob, Grep, Bash | opus (high) | **No** |
+| `feature-verifier` | Proves a just-implemented change works end to end, PASS/FAIL per case | Read, Glob, Grep, Bash | sonnet (high) | **No** |
+| `ui-tester` | Drives the web build in headless Chrome to break screens: rapid taps, slow network, edge content | Read, Glob, Grep, Bash | opus (high) | **No** |
 
-**Five of six are read-only by design.** Tools are the real permission boundary —
+**Nine of ten are read-only by design.** Tools are the real permission boundary —
 an agent with no `Write` cannot edit no matter what its prompt says, and a prompt
 that says "do not edit" while holding `Write` is a suggestion. Research, review, and
 explanation are advisory roles; only `test-engineer` produces files, and only test
@@ -37,6 +41,14 @@ that role should retain — this is what makes them roles rather than one-off pr
   is never raised twice.
 - `test-engineer` keeps **harness configuration and known-flaky tests**, because
   rediscovering Jest + React Native config every session is pure waste.
+- `security-auditor` keeps **the last audited commit and accepted risks**, so each
+  audit is a diff and a consciously kept risk is not re-raised.
+- `scale-analyst` keeps **dated baselines and recommendations made**, so the next
+  run shows regressions and doesn't re-propose what was declined.
+- `feature-verifier` keeps **harness recipes and the cases that caught bugs**, so
+  each run starts fast and good cases become regression tests.
+- `ui-tester` keeps **its browser-driver recipe and findings by commit**, so a
+  re-test starts fast and checks what was open.
 
 The `.claude/agent-memory/` directory is created on first use. Decide deliberately
 whether to commit it: committed, memory is shared and reviewable; ignored, it stays
@@ -59,6 +71,10 @@ Deliberate, and worth changing if the trade-off feels wrong:
   says; it does not notice what the proposal contradicts.
 - **`test-engineer` runs on sonnet at high effort** — mechanical work, but the edge
   cases need care.
+- **`security-auditor` and `scale-analyst` run on opus at high effort** — a missed
+  vulnerability or a wrong scaling call is the most expensive mistake on this list.
+  Both hold `Bash` to run probes against the local stack; their prompts confine it
+  to rolled-back, local-only work, which is a weaker boundary than a missing tool.
 
 ## When to use an agent, and when not to
 

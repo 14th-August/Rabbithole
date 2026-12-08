@@ -30,8 +30,6 @@ import {
 import { useSession } from "@/lib/verification";
 import type { Campus, Category, ListingCondition, PaymentMethod } from "@/types";
 
-/** Page background. */
-const SURFACE_PAGE = "#F7F8FA";
 
 /** Tertiary text. The label above each control, and the currency symbol. */
 const TEXT_TERTIARY = "#6B7688";
@@ -457,7 +455,7 @@ export default function Create() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: SURFACE_PAGE,
+    // Transparent: AppBackground's gradient shows through.
   },
   content: {
     paddingTop: 8,
@@ -475,7 +473,7 @@ const styles = StyleSheet.create({
     // a placeholder disappears the moment someone types into it.
     fontSize: 13,
     lineHeight: 18,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     color: TEXT_TERTIARY,
   },
   currency: {
@@ -483,7 +481,7 @@ const styles = StyleSheet.create({
     // `lineHeight` — `Field` drops it for single-line inputs now, so setting
     // one here would reintroduce the mismatch from the other side.
     fontSize: 16,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     // Android reserves space above and below a glyph by default; the input has
     // this switched off too, so both measure the same way.
     includeFontPadding: false,

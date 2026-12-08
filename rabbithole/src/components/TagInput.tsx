@@ -173,7 +173,7 @@ const styles = StyleSheet.create({
   chipLabel: {
     fontSize: 14,
     lineHeight: 19,
-    fontWeight: "500",
+    fontFamily: "Figtree_500Medium",
     // Also read back by the remove glyph, so the word and the cross match.
     color: TEXT_SECONDARY,
   },

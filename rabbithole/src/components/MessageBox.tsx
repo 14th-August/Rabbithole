@@ -137,7 +137,7 @@ const styles = StyleSheet.create({
   },
   avatarInitial: {
     fontSize: 18,
-    fontWeight: "700",
+    fontFamily: "Figtree_700Bold",
     // White, so the initial reads against the black placeholder fill.
     color: "#FFFFFF",
   },
@@ -148,14 +148,14 @@ const styles = StyleSheet.create({
   username: {
     fontSize: 17,
     lineHeight: 22,
-    fontWeight: "600",
+    fontFamily: "Figtree_600SemiBold",
     // Primary text.
     color: "#12161D",
   },
   lastMessage: {
     fontSize: 14,
     lineHeight: 19,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     // Secondary text.
     color: "#4C5566",
   },
@@ -163,7 +163,7 @@ const styles = StyleSheet.create({
   // unread cue, read instead of a numeric badge, which is a group-chat
   // convention this 1:1 inbox has no use for.
   unreadText: {
-    fontWeight: "700",
+    fontFamily: "Figtree_700Bold",
     // Primary text, not secondary -- an unread preview reads as important.
     color: "#12161D",
   },
@@ -183,7 +183,7 @@ const styles = StyleSheet.create({
   itemTitle: {
     fontSize: 13,
     lineHeight: 18,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     textAlign: "right",
     // Tertiary text.
     color: "#6B7688",
@@ -203,7 +203,7 @@ const styles = StyleSheet.create({
   date: {
     fontSize: 13,
     lineHeight: 18,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     textAlign: "right",
     // Tertiary text.
     color: "#6B7688",

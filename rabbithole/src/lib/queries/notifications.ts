@@ -49,3 +49,19 @@ export async function markNotificationsRead(db: Db): Promise<AsyncResult<number>
   if (error) return fail(toMessage(error));
   return ok(data ?? 0);
 }
+
+/*
+* Def: getUnreadNotificationCount
+* Desc: How many of the caller's notifications are unread -- the bell's badge.
+* A head-only count, so no rows cross the wire; RLS scopes it to the caller.
+* Return: the count.
+*/
+export async function getUnreadNotificationCount(db: Db): Promise<AsyncResult<number>> {
+  const { count, error } = await db
+    .from("notifications")
+    .select("id", { count: "exact", head: true })
+    .is("read_at", null);
+
+  if (error) return fail(toMessage(error));
+  return ok(count ?? 0);
+}

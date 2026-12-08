@@ -222,8 +222,7 @@ function LoadingState() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    // Page background.
-    backgroundColor: "#F7F8FA",
+    // Transparent: AppBackground's gradient shows through.
   },
   state: {
     paddingHorizontal: 24,
@@ -233,7 +232,7 @@ const styles = StyleSheet.create({
   unavailable: {
     fontSize: 16,
     lineHeight: 22,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     color: TEXT_SECONDARY,
   },
   body: {
@@ -261,19 +260,20 @@ const styles = StyleSheet.create({
   avatarInitial: {
     fontSize: 32,
     lineHeight: 40,
-    fontWeight: "700",
+    fontFamily: "Figtree_700Bold",
     color: TEXT_PRIMARY,
   },
   username: {
     fontSize: 20,
     lineHeight: 26,
-    fontWeight: "600",
+    // The VIU logo's serif. Each weight is its own family, so no fontWeight.
+    fontFamily: "BodoniModa_600SemiBold",
     color: TEXT_PRIMARY,
   },
   secondary: {
     fontSize: 14,
     lineHeight: 19,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     color: TEXT_SECONDARY,
   },
   badge: {
@@ -288,13 +288,13 @@ const styles = StyleSheet.create({
   badgeLabel: {
     fontSize: 12,
     lineHeight: 16,
-    fontWeight: "600",
+    fontFamily: "Figtree_600SemiBold",
     color: BRAND,
   },
   bio: {
     fontSize: 16,
     lineHeight: 22,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     color: TEXT_PRIMARY,
   },
   stats: {
@@ -318,14 +318,14 @@ const styles = StyleSheet.create({
   statValue: {
     fontSize: 17,
     lineHeight: 22,
-    fontWeight: "600",
+    fontFamily: "Figtree_600SemiBold",
     color: TEXT_PRIMARY,
   },
   statLabel: {
     textAlign: "center",
     fontSize: 13,
     lineHeight: 18,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     color: TEXT_TERTIARY,
   },
   history: {

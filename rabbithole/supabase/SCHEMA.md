@@ -78,11 +78,22 @@ Storage API (`sweepMessageMediaCleanup`). SQL can't delete storage objects.
 `register_device` · `delete_my_account` · `is_account_active`
 
 Everything else (triggers, `is_blocked_between`, the scheduled sweeps, the VIU
-auth hook) is revoked from clients — except the trigger function
-`set_message_recipient`, which still carries a default grant.
+auth hook) is revoked from clients.
 
 ## Rules a type can't show
 
+- **Clients write named columns only.** `conversations`, `messages` and
+  `listings` have column-level INSERT/UPDATE grants; timestamps, handoff stamps,
+  `bumped_at`/`expires_at` and `sold_at` are server-owned. Listings can't be
+  deleted by clients -- removal is `remove_listing` only. A new table gets the
+  same treatment -- Supabase's default grant is every column.
+- **Per-user rate limits** live in `private.rate_limits`, checked by `a0_*`
+  BEFORE triggers (messages, new conversations, listings, renewals, reports,
+  edits, handoff confirms, tags, storage uploads). `report_and_block` always
+  blocks, even past the report limit. A refusal is SQLSTATE `PT429`. Auth (sign-up, OTP,
+  email) is limited by GoTrue settings, not here.
+- **Removing a listing keeps evidence.** Its threads are archived and reports
+  on their messages are re-pointed at the sender with a snapshot.
 - **Writes with side effects are RPCs.** Orders, conversations, notifications
   and reports have no client write path; the functions above own them.
 - **A block closes threads.** `apply_block` sets `closed_at`; new messages and

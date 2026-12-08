@@ -26,6 +26,8 @@ export { handoffStage, type HandoffFacts, type HandoffStage } from "./handoff";
 
 export { groupMessages, type MessageGroup } from "./messageGrouping";
 
+export { MAX_SEARCH_TOKENS, searchTokens } from "./search";
+
 export {
   MESSAGE_EDIT_WINDOW_MS,
   canChangeMessage,

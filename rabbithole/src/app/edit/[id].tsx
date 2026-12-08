@@ -33,8 +33,6 @@ import {
 } from "@/lib/utils";
 import type { Campus, Category, ListingCondition, ListingDetail, PaymentMethod } from "@/types";
 
-/** Page background. */
-const SURFACE_PAGE = "#F7F8FA";
 
 /** Tertiary text. The label above each control, and the currency symbol. */
 const TEXT_TERTIARY = "#6B7688";
@@ -412,7 +410,7 @@ function HeaderGlyphs() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: SURFACE_PAGE,
+    // Transparent: AppBackground's gradient shows through.
   },
   profile: {
     position: "absolute",
@@ -443,7 +441,7 @@ const styles = StyleSheet.create({
   stateText: {
     fontSize: 16,
     lineHeight: 22,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     color: TEXT_SECONDARY,
   },
   content: {
@@ -458,12 +456,12 @@ const styles = StyleSheet.create({
   groupLabel: {
     fontSize: 13,
     lineHeight: 18,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     color: TEXT_TERTIARY,
   },
   currency: {
     fontSize: 16,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     includeFontPadding: false,
     color: TEXT_TERTIARY,
   },

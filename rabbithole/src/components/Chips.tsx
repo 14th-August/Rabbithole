@@ -243,7 +243,7 @@ const styles = StyleSheet.create({
   chipLabel: {
     fontSize: 15,
     lineHeight: 20,
-    fontWeight: "500",
+    fontFamily: "Figtree_500Medium",
     color: TEXT_SECONDARY,
   },
   chipLabelChosen: {

@@ -20,9 +20,6 @@ import { formatMessagePreview } from "@/lib/utils";
 import { useSession } from "@/lib/verification";
 import type { ConversationsFeedState } from "@/lib/hooks";
 
-/** Page background -- white, with the header and rows transparent over it,
- *  as the thread screen. */
-const SURFACE_PAGE = "#FFFFFF";
 /** Secondary text. The empty state's sentence. */
 const TEXT_SECONDARY = "#4C5566";
 
@@ -145,7 +142,7 @@ function InboxSkeleton() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: SURFACE_PAGE,
+    // Transparent: AppBackground's gradient shows through.
   },
   state: {
     flex: 1,
@@ -157,7 +154,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     fontSize: 16,
     lineHeight: 22,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     color: TEXT_SECONDARY,
   },
   stateAction: {

@@ -2,7 +2,7 @@
  * Date: 2026-11-16
  * Barrel for the state hooks: useAsync, usePaged, useSaveToggle,
  * useConversationsFeed, useThread, useListingDetailOverlay, useListingDetail,
- * useSignedMediaUrls,
+ * useSignedMediaUrls, useUnreadNotificationCount,
  * and their types.
  * Used by screens and components; import from "@/lib/hooks", not the files in it.
 */
@@ -21,3 +21,7 @@ export { useListingDetailOverlay } from "./useListingDetailOverlay";
 export type { ListingDetailOverlayState } from "./useListingDetailOverlay";
 export { useListingDetail } from "./useListingDetail";
 export { useSignedMediaUrls } from "./useSignedMediaUrls";
+export {
+  useUnreadNotificationCount,
+  type UnreadNotificationCount,
+} from "./useUnreadNotificationCount";

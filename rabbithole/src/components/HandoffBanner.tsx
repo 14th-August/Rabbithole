@@ -152,7 +152,7 @@ const styles = StyleSheet.create({
   pillLabel: {
     fontSize: 15,
     lineHeight: 20,
-    fontWeight: "500",
+    fontFamily: "Figtree_500Medium",
     color: BRAND_SELECTED,
   },
   status: {
@@ -169,7 +169,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     fontSize: 13,
     lineHeight: 18,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     color: TEXT_SECONDARY,
   },
 });

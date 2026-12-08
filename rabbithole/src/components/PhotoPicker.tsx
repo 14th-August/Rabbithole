@@ -254,7 +254,7 @@ const styles = StyleSheet.create({
     // part of the form rather than as a caption on the photos.
     fontSize: 13,
     lineHeight: 18,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     color: TEXT_TERTIARY,
   },
   well: {
@@ -269,7 +269,7 @@ const styles = StyleSheet.create({
   wellCaption: {
     fontSize: 14,
     lineHeight: 19,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     color: TEXT_SECONDARY,
   },
   dimmed: {
@@ -315,7 +315,7 @@ const styles = StyleSheet.create({
   coverBadgeLabel: {
     fontSize: 12,
     lineHeight: 16,
-    fontWeight: "600",
+    fontFamily: "Figtree_600SemiBold",
     color: ON_BRAND,
   },
   remove: {

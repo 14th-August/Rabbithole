@@ -23,8 +23,8 @@ import { FieldError } from "@/components/FieldError";
 * `verify` wants its code at `title2`, every other field wants `body`.
 */
 const TEXT_SIZES = {
-  body: { fontSize: 16, fontWeight: "400" },
-  title2: { fontSize: 20, fontWeight: "600", letterSpacing: -0.2 },
+  body: { fontSize: 16, fontFamily: "Figtree_400Regular" },
+  title2: { fontSize: 20, fontFamily: "Figtree_600SemiBold", letterSpacing: -0.2 },
 } satisfies Record<string, TextStyle>;
 
 /** Which entry in {@link TEXT_SIZES} to use. */

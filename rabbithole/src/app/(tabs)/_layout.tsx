@@ -5,14 +5,17 @@
 */
 
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useRouter } from "expo-router";
+import { useRouter, useSegments } from "expo-router";
 // `expo-router` directly is the deprecated path in SDK 57.
 import { Tabs } from "expo-router/js-tabs";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useUnreadNotificationCount } from "@/lib/hooks";
 import { OverlayProvider, useOverlay } from "@/lib/overlay";
 import { SavesProvider } from "@/lib/saves";
+import { supabase } from "@/lib/supabase";
+import { useSession } from "@/lib/verification";
 
 /** Brand blue. The plus at rest, and the same value as the app icon and splash. */
 const BRAND = "#0165F2";
@@ -20,7 +23,7 @@ const BRAND = "#0165F2";
 /** The darkened brand blue a selected tab wears — the plus included. */
 const BRAND_SELECTED = "#023b8b";
 
-/** The pill's own surface, against the app's grey page. */
+/** The pill's own surface. */
 const SURFACE = "#FFFFFF";
 
 /** On brand: the plus glyph, against its blue fill. */
@@ -80,10 +83,14 @@ export default function TabLayout() {
       {/* Same reach as SavesProvider, for the same reason: NotificationsButton
           and ProfileButton below read this across the same tab-group boundary. */}
       <OverlayProvider>
+        {/* Transparent, strip included: AppBackground shows around the pill. */}
         <View style={styles.screen}>
           <Tabs
             screenOptions={{
               headerShown: false,
+              // React Navigation paints each tab's scene with its theme grey;
+              // transparent lets AppBackground through.
+              sceneStyle: styles.scene,
               tabBarActiveTintColor: styles.tabIconSelected.color,
               tabBarInactiveTintColor: styles.tabIcon.color,
               // An explicit colour in here beats the active tint, keeping labels black.
@@ -185,6 +192,8 @@ export default function TabLayout() {
 * Desc: The bell, sitting immediately left of the profile glyph. Floats over
 * every tab the same way, since notifications are not Discover-specific.
 * Opens /notifications, a root-level route so the tab bar hides behind it.
+* Carries a red count of unread notifications, live; tapping clears it, since
+* opening the list marks everything read.
 * Return: the absolutely-positioned bell.
 */
 function NotificationsButton() {
@@ -192,6 +201,14 @@ function NotificationsButton() {
   // Must match ProfileButton, create.tsx and index.tsx. All four put their top
   // edge on insets.top + 8; if one moves the title stops sharing a centre line.
   const insets = useSafeAreaInsets();
+  const { session } = useSession();
+  // The route as a key: coming back from the list re-reads the true count.
+  const segments = useSegments();
+  const unread = useUnreadNotificationCount(
+    supabase,
+    session?.user.id ?? null,
+    segments.join("/"),
+  );
 
   // This glyph floats outside every screen's own tree, so a screen's bottom
   // sheet -- nested deep inside Tabs -- can never out-rank it in paint order
@@ -202,14 +219,24 @@ function NotificationsButton() {
 
   return (
     <Pressable
-      onPress={() => router.push("/notifications")}
+      onPress={() => {
+        unread.clear();
+        router.push("/notifications");
+      }}
       accessibilityRole="button"
-      accessibilityLabel="Notifications"
+      accessibilityLabel={
+        unread.count > 0 ? `Notifications, ${unread.count} unread` : "Notifications"
+      }
       hitSlop={BELL_HIT_SLOP}
       // Inline: a runtime inset, which a StyleSheet cannot hold.
       style={[styles.bell, { top: insets.top + 8 }]}
     >
       <Ionicons name="notifications-outline" size={28} color={styles.headerGlyph.color} />
+      {unread.count > 0 ? (
+        <View style={styles.badge} accessible={false}>
+          <Text style={styles.badgeText}>{unread.count > 9 ? "9+" : String(unread.count)}</Text>
+        </View>
+      ) : null}
     </Pressable>
   );
 }
@@ -248,6 +275,9 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
   },
+  scene: {
+    backgroundColor: "transparent",
+  },
   tabBar: {
     // The pill the buttons and fields already wear.
     borderRadius: 999,
@@ -283,6 +313,7 @@ const styles = StyleSheet.create({
   },
   tabLabel: {
     // A point under React Navigation's default of 10.
+    fontFamily: "Figtree_400Regular",
     fontSize: 9,
     // Primary text, both states.
     color: TEXT_PRIMARY,
@@ -342,6 +373,31 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     width: 44,
     height: 44,
+  },
+  badge: {
+    // Pinned to the bell's top-right, over the glyph's shoulder.
+    position: "absolute",
+    top: 4,
+    right: 2,
+    minWidth: 20,
+    height: 20,
+    paddingHorizontal: 5,
+    borderRadius: 999,
+    alignItems: "center",
+    justifyContent: "center",
+    // Error red -- the convention for "needs your attention", paired with a
+    // number so it never rests on colour alone.
+    backgroundColor: "#DC2626",
+    // A ring in the page colour separates the badge from the glyph under it.
+    borderWidth: 2,
+    borderColor: SURFACE,
+  },
+  badgeText: {
+    // The badge type: 12/16/600.
+    fontSize: 12,
+    lineHeight: 16,
+    fontFamily: "Figtree_600SemiBold",
+    color: ON_BRAND,
   },
   headerGlyph: {
     // Read by the `Ionicons` `color` prop, not applied as a style. Shared: the

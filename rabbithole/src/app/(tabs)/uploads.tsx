@@ -31,8 +31,6 @@ import { supabase } from "@/lib/supabase";
 import { useSession } from "@/lib/verification";
 import type { ListingSummary } from "@/types";
 
-/** Page background. */
-const SURFACE_PAGE = "#F7F8FA";
 
 /** Primary text. The empty state's heading. */
 const TEXT_PRIMARY = "#12161D";
@@ -297,7 +295,7 @@ function UploadsBody({ feed, cardWidth, bottomInset, onPost, onSelectListing }: 
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: SURFACE_PAGE,
+    // Transparent: AppBackground's gradient shows through.
   },
   refreshSpinner: {
     color: TEXT_TERTIARY,
@@ -319,7 +317,8 @@ const styles = StyleSheet.create({
   stateTitle: {
     fontSize: 20,
     lineHeight: 26,
-    fontWeight: "600",
+    // The VIU logo's serif. Each weight is its own family, so no fontWeight.
+    fontFamily: "BodoniModa_600SemiBold",
     letterSpacing: -0.2,
     color: TEXT_PRIMARY,
   },
@@ -327,7 +326,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     fontSize: 16,
     lineHeight: 22,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     color: TEXT_SECONDARY,
     marginTop: 8,
   },

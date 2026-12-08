@@ -272,7 +272,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 16,
     lineHeight: 22,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
   },
   normal: {
     color: TEXT_PRIMARY,
@@ -286,7 +286,7 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
     fontSize: 13,
     lineHeight: 18,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     color: TEXT_TERTIARY,
   },
   error: {

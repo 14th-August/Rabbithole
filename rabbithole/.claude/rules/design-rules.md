@@ -83,7 +83,7 @@ the literal into the file that needs it.
 
 | Role | Value |
 | --- | --- |
-| Page background | `#F7F8FA` |
+| Page background | The `AppBackground` gradient (`#FFFFFF` → `#EEF1F5` → `#C3CEE0` → `#8A9CC0`); pages are transparent |
 | Card / auth page | `#FFFFFF` |
 | Input fill | `#EFF1F5` |
 | Hairline | `#E2E6ED` |
@@ -102,6 +102,18 @@ answer is 16 or 24. Radii: 6, 10, 14, 20, and 999 for a pill.
 Type is `fontSize` / `lineHeight` / `fontWeight`: 24/30/700 screen titles,
 20/26/600 section, 17/22/600 card, 16/22/400 body, 15/20/500 button,
 14/19/400 metadata, 13/18/400 footnote, 12/16/600 badge.
+
+**Headings use the VIU logo's serif, Bodoni Moda** (`@expo-google-fonts/bodoni-moda`,
+loaded in `src/app/_layout.tsx`): screen titles (`BodoniModa_700Bold`), and
+section, sheet, card and thread-header titles (`BodoniModa_600SemiBold`). Set
+`fontFamily` and drop `fontWeight` -- each weight is its own family.
+
+**Everything else uses Figtree** (`@expo-google-fonts/figtree`), the nearest
+free match to viu.ca's body font, Proxima Nova (commercial; VIU's web licence
+doesn't cover an app). Weight maps to family: 400 `Figtree_400Regular`, 500
+`Figtree_500Medium`, 600 `Figtree_600SemiBold`, 700 `Figtree_700Bold`, italic
+`Figtree_400Regular_Italic`. Every text style sets one -- React Native has no
+app-wide default font -- and none sets `fontWeight` or `fontStyle`.
 
 ### Three literals that must not drift
 

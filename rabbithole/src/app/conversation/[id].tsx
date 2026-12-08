@@ -72,10 +72,9 @@ const TEXT_PRIMARY = "#12161D";
 const TEXT_SECONDARY = "#4C5566";
 /** Tertiary text. The item name, dividers, "Seen", "Muted". */
 const TEXT_TERTIARY = "#6B7688";
-/** The thread's one background white. The header, banners and composer are
- *  transparent over it, so there is a single white with no seams. */
-const SURFACE_PAGE = "#FFFFFF";
-/** Input fill. Received bubbles, skeletons and the avatar's initial disc. */
+/** Card white. Received bubbles and the composer's input, over the gradient. */
+const SURFACE_CARD = "#FFFFFF";
+/** Input fill. Skeletons and the avatar's initial disc. */
 const SURFACE_SUNKEN = "#EFF1F5";
 /** Hairline. The composer input's and a removed bubble's outline. */
 const HAIRLINE = "#E2E6ED";
@@ -1093,7 +1092,7 @@ function Composer({
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: SURFACE_PAGE,
+    // Transparent: AppBackground's gradient shows through.
   },
   state: {
     flex: 1,
@@ -1106,14 +1105,15 @@ const styles = StyleSheet.create({
     textAlign: "center",
     fontSize: 17,
     lineHeight: 22,
-    fontWeight: "600",
+    // The VIU logo's serif. Each weight is its own family, so no fontWeight.
+    fontFamily: "BodoniModa_600SemiBold",
     color: TEXT_PRIMARY,
   },
   stateBody: {
     textAlign: "center",
     fontSize: 16,
     lineHeight: 22,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     color: TEXT_SECONDARY,
   },
   stateAction: {
@@ -1160,13 +1160,14 @@ const styles = StyleSheet.create({
   headerUsername: {
     fontSize: 17,
     lineHeight: 22,
-    fontWeight: "600",
+    // The VIU logo's serif. Each weight is its own family, so no fontWeight.
+    fontFamily: "BodoniModa_600SemiBold",
     color: TEXT_PRIMARY,
   },
   headerListing: {
     fontSize: 13,
     lineHeight: 18,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     color: TEXT_TERTIARY,
   },
   options: {
@@ -1197,7 +1198,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     fontSize: 13,
     lineHeight: 18,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     color: TEXT_TERTIARY,
     marginTop: 16,
     marginBottom: 8,
@@ -1236,7 +1237,7 @@ const styles = StyleSheet.create({
   bubbleAvatarInitial: {
     fontSize: 12,
     lineHeight: 16,
-    fontWeight: "600",
+    fontFamily: "Figtree_600SemiBold",
     color: TEXT_PRIMARY,
   },
   bubbleAvatarSpacer: {
@@ -1252,19 +1253,19 @@ const styles = StyleSheet.create({
     backgroundColor: BRAND,
   },
   bubbleOther: {
-    // Input fill: white on the white page would vanish.
-    backgroundColor: SURFACE_SUNKEN,
+    // Card white over the gradient; its grey middle would swallow a grey bubble.
+    backgroundColor: SURFACE_CARD,
   },
   bubbleTextOwn: {
     fontSize: 16,
     lineHeight: 22,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     color: ON_BRAND,
   },
   bubbleTextOther: {
     fontSize: 16,
     lineHeight: 22,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     color: TEXT_PRIMARY,
   },
   bubbleRemoved: {
@@ -1274,8 +1275,7 @@ const styles = StyleSheet.create({
   bubbleTextRemoved: {
     fontSize: 15,
     lineHeight: 20,
-    fontWeight: "400",
-    fontStyle: "italic",
+    fontFamily: "Figtree_400Regular_Italic",
     color: TEXT_TERTIARY,
   },
   metaOther: {
@@ -1294,7 +1294,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 13,
     lineHeight: 18,
-    fontWeight: "500",
+    fontFamily: "Figtree_500Medium",
     color: TEXT_TERTIARY,
   },
   editingCancel: {
@@ -1307,7 +1307,7 @@ const styles = StyleSheet.create({
     textAlign: "right",
     fontSize: 12,
     lineHeight: 16,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     color: TEXT_TERTIARY,
     marginTop: 4,
   },
@@ -1364,7 +1364,7 @@ const styles = StyleSheet.create({
   videoDuration: {
     fontSize: 12,
     lineHeight: 16,
-    fontWeight: "600",
+    fontFamily: "Figtree_600SemiBold",
     color: ON_BRAND,
   },
   mediaOverlay: {
@@ -1382,7 +1382,7 @@ const styles = StyleSheet.create({
   mediaOverlayText: {
     fontSize: 13,
     lineHeight: 18,
-    fontWeight: "600",
+    fontFamily: "Figtree_600SemiBold",
     color: ON_BRAND,
   },
   composerPill: {
@@ -1402,6 +1402,8 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 1,
     borderColor: HAIRLINE,
+    // White over the gradient, so typed text never sits on the blue.
+    backgroundColor: SURFACE_CARD,
   },
   composerInput: {
     flex: 1,
@@ -1418,7 +1420,7 @@ const styles = StyleSheet.create({
     textAlignVertical: "top",
     fontSize: 17,
     lineHeight: 22,
-    fontWeight: "400",
+    fontFamily: "Figtree_400Regular",
     paddingTop: 8,
     paddingBottom: 0,
     paddingHorizontal: 0,
