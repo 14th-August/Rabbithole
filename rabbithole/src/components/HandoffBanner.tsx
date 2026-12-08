@@ -146,6 +146,9 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 1,
     borderColor: BRAND_SELECTED,
+    // White, the same as the "Send a message" field below, so the pills read
+    // as controls over the gradient rather than outlines on it.
+    backgroundColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
   },

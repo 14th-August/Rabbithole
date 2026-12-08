@@ -434,51 +434,6 @@ export type Database = {
           },
         ];
       };
-      listing_tags: {
-        Row: {
-          listing_id: string;
-          tag_id: string;
-        };
-        ComputedFields: never;
-        Insert: {
-          listing_id: string;
-          tag_id: string;
-        };
-        Update: {
-          listing_id?: string;
-          tag_id?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "listing_tags_listing_id_fkey";
-            columns: ["listing_id"];
-            isOneToOne: false;
-            referencedRelation: "listing_detail";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "listing_tags_listing_id_fkey";
-            columns: ["listing_id"];
-            isOneToOne: false;
-            referencedRelation: "listing_summaries";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "listing_tags_listing_id_fkey";
-            columns: ["listing_id"];
-            isOneToOne: false;
-            referencedRelation: "listings";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "listing_tags_tag_id_fkey";
-            columns: ["tag_id"];
-            isOneToOne: false;
-            referencedRelation: "tags";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
       listings: {
         Row: {
           accepts_cash: boolean;
@@ -1209,22 +1164,6 @@ export type Database = {
           },
         ];
       };
-      tags: {
-        Row: {
-          id: string;
-          name: string;
-        };
-        ComputedFields: never;
-        Insert: {
-          id?: string;
-          name: string;
-        };
-        Update: {
-          id?: string;
-          name?: string;
-        };
-        Relationships: [];
-      };
       user_devices: {
         Row: {
           expo_push_token: string;
@@ -1382,7 +1321,6 @@ export type Database = {
           seller_id: string;
           sold_at: string | null;
           status: Database["public"]["Enums"]["listing_status"];
-          tags: Json | null;
           title: string;
           updated_at: string;
         };

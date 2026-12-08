@@ -19,7 +19,6 @@ import type {
 import { fail, ok, requireRows, toMessage } from "./errors";
 import { viewRow, viewRows } from "./rows";
 import { sweepMessageMediaCleanup, uploadListingImage, type ImageAsset } from "./storage";
-import { attachTags } from "./tags";
 
 /** The columns of `listings` {@link Listing} declares -- not `*`, since
  *  `search_vector` is a generated tsvector no type carries and the largest
@@ -81,9 +80,7 @@ export interface ListingFeedOptions {
    *  boundary -- RLS is the authorization layer. */
   excludeSellerId?: string;
 
-  /** A list, not one id: choosing a parent category means "this and its
-   *  children", since listings sit on the leaves and nothing is filed under
-   *  Textbooks itself. Omitted is every category. */
+  /** Categories to match -- any of them. Omitted or empty is every category. */
   categoryIds?: readonly string[];
 
   /** The most a listing may cost, in cents, inclusive. `0` is free only, not
@@ -339,18 +336,14 @@ export interface ListingEdit {
 
 /*
 * Def: updateListing
-* Desc: Writes the seller's own edits, then replaces the tag set whole --
-* attachTags only ever adds links, so a tag the seller removed has to be
-* unlinked here first. Tags run after the field update and report their own
-* failure against it rather than rolling it back, the same asymmetry
-* createListing draws between the row and its metadata.
+* Desc: Writes the seller's own edits. `.select()` is what proves the row
+* changed: an UPDATE refused by RLS matches zero rows and reports no error.
 * Return: the updated row, or a failure naming what went wrong.
 */
 export async function updateListing(
   db: Db,
   listingId: string,
   edit: ListingEdit,
-  tags: readonly string[] = [],
 ): Promise<AsyncResult<Listing>> {
   const { data, error } = await db
     .from("listings")
@@ -360,20 +353,7 @@ export async function updateListing(
 
   if (error) return fail(toMessage(error));
 
-  const updated = requireRows(data as unknown as Listing[], "Your edits didn't save.");
-  if (updated.error !== null) return updated;
-
-  const untagged = await db.from("listing_tags").delete().eq("listing_id", listingId);
-  if (untagged.error) {
-    return fail(`${toMessage(untagged.error)} Your other changes were saved.`);
-  }
-
-  const tagged = await attachTags(db, listingId, tags);
-  if (tagged.error !== null) {
-    return fail(`${tagged.error} Your other changes were saved.`);
-  }
-
-  return updated;
+  return requireRows(data as unknown as Listing[], "Your edits didn't save.");
 }
 
 /** How many photos one listing may carry. A product rule, not a schema one --
@@ -396,7 +376,6 @@ export async function createListing(
   db: Db,
   input: TablesInsert<"listings">,
   photos: ImageAsset[],
-  tags: readonly string[] = [],
 ): Promise<AsyncResult<Listing>> {
   // `status` is forced, not merged from the caller. A caller passing 'active'
   // would publish the row before a single photo had moved.
@@ -439,14 +418,6 @@ export async function createListing(
   const attached = await attachImages(db, listingId, uploaded);
   if (attached.error !== null) {
     return fail(`${attached.error} Your listing was saved as a draft.`);
-  }
-
-  // Before the publish, not after. Tags are metadata and losing them is minor,
-  // but a listing that goes live and then half-tags itself is a state nothing
-  // reports — failing here keeps the draft, which the user can retry whole.
-  const tagged = await attachTags(db, listingId, tags);
-  if (tagged.error !== null) {
-    return fail(`${tagged.error} Your listing was saved as a draft.`);
   }
 
   // The publish. `.select()` is not decoration: an UPDATE filtered out by a

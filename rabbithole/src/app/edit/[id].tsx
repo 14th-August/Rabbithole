@@ -20,7 +20,6 @@ import { Field } from "@/components/Field";
 import { FieldError } from "@/components/FieldError";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { Select, type SelectOption } from "@/components/Select";
-import { TagInput } from "@/components/TagInput";
 import { useAsync, type AsyncResult } from "@/lib/hooks";
 import { getCategories } from "@/lib/queries/categories";
 import { getListingDetail, updateListing } from "@/lib/queries/listings";
@@ -99,7 +98,6 @@ export default function Edit() {
   const [campus, setCampus] = useState<Campus | null>(null);
   const [pickupHint, setPickupHint] = useState("");
   const [categoryId, setCategoryId] = useState<string | null>(null);
-  const [tags, setTags] = useState<string[]>([]);
   const [problem, setProblem] = useState<ListingProblem | null>(null);
 
   const [categories, setCategories] = useState<AsyncResult<Category[]> | null>(null);
@@ -129,7 +127,6 @@ export default function Edit() {
         setCampus(detail.campus);
         setPickupHint(detail.pickup_hint ?? "");
         setCategoryId(detail.category.id);
-        setTags(detail.tags.map((tag) => tag.name));
       }
     });
 
@@ -197,7 +194,6 @@ export default function Edit() {
         accepts_etransfer: payments.includes("etransfer"),
         category_id: categoryId,
       },
-      tags,
     );
 
     if (updated === null) return;
@@ -344,11 +340,6 @@ export default function Edit() {
             disabled={submit.isPending}
           />
           {problem?.field === "category" ? <FieldError message={problem.message} /> : null}
-        </View>
-
-        <View style={styles.group}>
-          <Text style={styles.groupLabel}>Tags (optional)</Text>
-          <TagInput tags={tags} onChange={setTags} disabled={submit.isPending} />
         </View>
 
         <Button

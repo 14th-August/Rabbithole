@@ -23,7 +23,7 @@ import type { ListingDetail } from "@/types";
 const SURFACE_PAGE = "#F7F8FA";
 /** Card white. The card's own surface, matching FilterSheet's. */
 const SURFACE_CARD = "#FFFFFF";
-/** Sunken fill. The no-photo placeholder and the tag chips. */
+/** Sunken fill. The no-photo placeholder. */
 const SURFACE_SUNKEN = "#EFF1F5";
 /** Primary text. Titles, values, the seller's username. */
 const TEXT_PRIMARY = "#12161D";
@@ -176,19 +176,6 @@ export function ListingDetailSheet({
                   />
                   <InfoRow label="Category" value={detail.category.name} />
                 </View>
-
-                {detail.tags.length > 0 ? (
-                  <View style={styles.section}>
-                    <Text style={styles.sectionLabel}>Tags</Text>
-                    <View style={styles.tagRow}>
-                      {detail.tags.map((tag) => (
-                        <View key={tag.id} style={styles.tagChip}>
-                          <Text style={styles.tagLabel}>{tag.name}</Text>
-                        </View>
-                      ))}
-                    </View>
-                  </View>
-                ) : null}
 
                 {!isOwnListing && onMessageSeller !== undefined ? (
                   <View style={styles.messageSellerBlock}>
@@ -454,23 +441,6 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     fontFamily: "Figtree_600SemiBold",
     color: TEXT_PRIMARY,
-  },
-  tagRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-  },
-  tagChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 999,
-    backgroundColor: SURFACE_SUNKEN,
-  },
-  tagLabel: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontFamily: "Figtree_400Regular",
-    color: TEXT_SECONDARY,
   },
   sellerUsername: {
     flex: 1,

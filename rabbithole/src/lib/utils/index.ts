@@ -39,7 +39,6 @@ export {
   validateListing,
   parsePriceToCents,
   clampPriceInput,
-  normalizeTag,
   type ListingDraft,
   type ListingFieldName,
   type ListingProblem,

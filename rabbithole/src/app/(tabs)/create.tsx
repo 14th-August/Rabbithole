@@ -15,7 +15,6 @@ import { FieldError } from "@/components/FieldError";
 import { PhotoPicker } from "@/components/PhotoPicker";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { Select, type SelectOption } from "@/components/Select";
-import { TagInput } from "@/components/TagInput";
 import { useAsync, type AsyncResult } from "@/lib/hooks";
 import { getCategories } from "@/lib/queries/categories";
 import { createListing, MAX_LISTING_PHOTOS } from "@/lib/queries/listings";
@@ -79,7 +78,6 @@ interface PersistedDraft {
   campus: Campus | null;
   pickupHint: string;
   categoryId: string | null;
-  tags: string[];
 }
 
 /*
@@ -103,11 +101,9 @@ function loadDraft(sellerId: string | null): Partial<PersistedDraft> | null {
 
 /*
 * Def: toCategoryOptions
-* Desc: Turns category rows into picker options. Children are filtered out on
-* purpose -- the textbook subjects exist in the table and are still valid
-* category_id values, but a six-item list is one decision and an eleven-item
-* tree is two. Drilling into Biology belongs to Discover, where someone is
-* browsing rather than posting.
+* Desc: Turns category rows into picker options. The taxonomy is flat (Textbooks
+* has no subjects since 20261207170000); the parent filter only keeps a stray
+* child row, should one ever be added, out of a one-level picker.
 * Return: one option per top-level row, { value: id, label: name }.
 */
 function toCategoryOptions(rows: readonly Category[]): SelectOption<string>[] {
@@ -143,7 +139,6 @@ export default function Create() {
   );
   const [pickupHint, setPickupHint] = useState(restored?.pickupHint ?? "");
   const [categoryId, setCategoryId] = useState<string | null>(restored?.categoryId ?? null);
-  const [tags, setTags] = useState<string[]>(restored?.tags ?? []);
   const [problem, setProblem] = useState<ListingProblem | null>(null);
 
   /* One state covers three cases: null is "still loading", and a settled
@@ -180,13 +175,12 @@ export default function Create() {
         campus,
         pickupHint,
         categoryId,
-        tags,
       };
       localStorage.setItem(draftKey, JSON.stringify(draft));
     }, 500);
 
     return () => clearTimeout(timer);
-  }, [draftKey, title, condition, price, payments, description, campus, pickupHint, categoryId, tags]);
+  }, [draftKey, title, condition, price, payments, description, campus, pickupHint, categoryId]);
 
   // `undefined` leaves the field unbounded. It only becomes a number once the
   // price already has two decimals, and goes back to `undefined` the moment one
@@ -213,7 +207,6 @@ export default function Create() {
     setDescription("");
     setPickupHint("");
     setCategoryId(null);
-    setTags([]);
     setProblem(null);
 
     if (draftKey !== null) localStorage.removeItem(draftKey);
@@ -279,7 +272,6 @@ export default function Create() {
         accepts_etransfer: payments.includes("etransfer"),
       },
       photos,
-      tags,
     );
 
     if (listing === null) return;
@@ -430,11 +422,6 @@ export default function Create() {
             disabled={submit.isPending}
           />
           {problem?.field === "category" ? <FieldError message={problem.message} /> : null}
-        </View>
-
-        <View style={styles.group}>
-          <Text style={styles.groupLabel}>Tags (optional)</Text>
-          <TagInput tags={tags} onChange={setTags} disabled={submit.isPending} />
         </View>
 
         <Button

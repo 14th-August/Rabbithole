@@ -13,7 +13,7 @@ import {
   Figtree_700Bold,
 } from "@expo-google-fonts/figtree";
 import { useFonts } from "expo-font";
-import { Stack } from "expo-router";
+import { DefaultTheme, Stack, ThemeProvider, type Theme } from "expo-router";
 import { StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
@@ -21,6 +21,14 @@ import { AppBackground } from "@/components/AppBackground";
 import { BootScreen } from "@/components/BootScreen";
 import { WelcomeOverlay } from "@/components/WelcomeOverlay";
 import { SessionProvider, useSession } from "@/lib/verification";
+
+/** React Navigation's theme with a transparent background. Its default grey
+ *  is painted by the navigator container itself -- under every screen and
+ *  over AppBackground -- so transparent pages alone still showed flat grey. */
+const NAVIGATION_THEME: Theme = {
+  ...DefaultTheme,
+  colors: { ...DefaultTheme.colors, background: "transparent" },
+};
 
 /*
 * Def: RootLayout
@@ -82,7 +90,7 @@ function RootNavigator() {
   const isSignedIn = session !== null;
 
   return (
-    <>
+    <ThemeProvider value={NAVIGATION_THEME}>
       <Stack
         screenOptions={{
           headerShown: false,
@@ -109,7 +117,7 @@ function RootNavigator() {
       {isSignedIn ? (
         <WelcomeOverlay userId={session.user.id} name={profile?.username ?? "there"} />
       ) : null}
-    </>
+    </ThemeProvider>
   );
 }
 

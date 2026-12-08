@@ -355,7 +355,6 @@ export function FilterSheet({
                       <ChoiceRow
                         key={option.value}
                         label={option.label}
-                        depth={option.depth}
                         isChosen={option.value === categoryId}
                         onPress={() => {
                           onCategoryChange(option.value);
@@ -433,10 +432,6 @@ export function FilterSheet({
 interface ChoiceRowProps {
   label: string;
   isChosen: boolean;
-
-  /** 0 or 1. A subject under Textbooks indents, so a flat list reads as a tree. */
-  depth?: number;
-
   onPress: () => void;
 }
 
@@ -446,13 +441,13 @@ interface ChoiceRowProps {
 * outside this sheet.
 * Return: a pressable row, with a checkmark when it is the chosen one.
 */
-function ChoiceRow({ label, isChosen, depth, onPress }: ChoiceRowProps) {
+function ChoiceRow({ label, isChosen, onPress }: ChoiceRowProps) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="radio"
       accessibilityState={{ checked: isChosen }}
-      style={[styles.row, depth ? styles.rowNested : null]}
+      style={styles.row}
     >
       <Text style={[styles.rowLabel, isChosen ? styles.rowLabelChosen : null]}>
         {label}
@@ -564,10 +559,6 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     fontFamily: "Figtree_400Regular",
     color: TEXT_PRIMARY,
-  },
-  rowNested: {
-    // A subject under Textbooks, indented so a flat list still reads as a tree.
-    paddingLeft: 20,
   },
   rowLabelChosen: {
     fontFamily: "Figtree_600SemiBold",

@@ -16,7 +16,6 @@ export type {
   MeetupSpot,
   PaymentMethod,
   SavedListing,
-  Tag,
 } from "./listing";
 
 export type {
