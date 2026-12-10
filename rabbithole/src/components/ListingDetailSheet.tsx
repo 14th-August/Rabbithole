@@ -27,9 +27,9 @@ const SURFACE_CARD = "#FFFFFF";
 const SURFACE_SUNKEN = "#EFF1F5";
 /** Primary text. Titles, values, the seller's username. */
 const TEXT_PRIMARY = "#12161D";
-/** Secondary text. The description. */
+/** Secondary text. The loading line and the avatar initial. */
 const TEXT_SECONDARY = "#4C5566";
-/** Tertiary text. Row labels. */
+/** Tertiary text. Row labels, the Description heading and its text. */
 const TEXT_TERTIARY = "#6B7688";
 /** Placeholder grey. The no-photo glyph, matching ListingCard's own. */
 const PLACEHOLDER = "#9AA4B4";
@@ -528,15 +528,17 @@ const styles = StyleSheet.create({
     fontSize: 16,
     lineHeight: 22,
     fontFamily: "Figtree_400Regular",
-    color: TEXT_SECONDARY,
+    // The same grey as the Status and Category labels above it.
+    color: TEXT_TERTIARY,
   },
   section: {
     gap: 4,
   },
   sectionLabel: {
+    // Matches infoLabel: semibold read darker than the labels above.
     fontSize: 13,
     lineHeight: 18,
-    fontFamily: "Figtree_600SemiBold",
+    fontFamily: "Figtree_400Regular",
     color: TEXT_TERTIARY,
   },
   infoRows: {
