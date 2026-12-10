@@ -423,7 +423,16 @@ function Thread({ conversation }: { conversation: ConversationSummary }) {
   const otherInitial = conversation.other_party.username.trim().charAt(0).toUpperCase();
 
   const isSeller = conversation.seller_id === viewerId;
-  const stage = handoffStage({ ...handoff, closed_at: conversation.closed_at }, isSeller);
+  // The server's stamp covers history older than the loaded page; the loaded
+  // messages cover a reply sent since the row was read.
+  const bothMessaged =
+    conversation.both_messaged_at !== null ||
+    (thread.messages.some((m) => m.sender_id === viewerId) &&
+      thread.messages.some((m) => m.sender_id !== viewerId));
+  const stage = handoffStage(
+    { ...handoff, closed_at: conversation.closed_at, both_messaged: bothMessaged },
+    isSeller,
+  );
   // The banner and the menu item both offer "yes" only while it's the viewer's turn.
   const canConfirm = stage === "ask" || stage === "theyConfirmed";
   const isSaleDone = stage === "done";

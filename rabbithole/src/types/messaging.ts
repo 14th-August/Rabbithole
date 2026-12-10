@@ -31,6 +31,10 @@ export interface Conversation {
   seller_sold_at: string | null;
   buyer_received_at: string | null;
 
+  /** When the second party sent their first message, stamped by a trigger.
+   *  The handoff question waits for it; confirm_item_handoff refuses before. */
+  both_messaged_at: string | null;
+
   created_at: string;
 }
 

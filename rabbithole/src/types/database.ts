@@ -176,6 +176,7 @@ export type Database = {
       conversations: {
         Row: {
           buyer_id: string;
+          both_messaged_at: string | null;
           buyer_received_at: string | null;
           closed_at: string | null;
           created_at: string;
@@ -188,6 +189,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           buyer_id: string;
+          both_messaged_at?: string | null;
           buyer_received_at?: string | null;
           closed_at?: string | null;
           created_at?: string;
@@ -199,6 +201,7 @@ export type Database = {
         };
         Update: {
           buyer_id?: string;
+          both_messaged_at?: string | null;
           buyer_received_at?: string | null;
           closed_at?: string | null;
           created_at?: string;
@@ -1156,6 +1159,7 @@ export type Database = {
       conversation_summaries: {
         Row: {
           buyer_id: string;
+          both_messaged_at: string | null;
           buyer_received_at: string | null;
           closed_at: string | null;
           created_at: string;
