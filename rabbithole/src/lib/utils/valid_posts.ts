@@ -30,11 +30,6 @@ export interface ListingDraft {
    *  be invisible rather than universal. */
   campus: Campus | null;
 
-  /** Free text describing where to meet. Optional, and distinct from campus
-   *  above it -- that is what the feed filters on, this is extra. Only the
-   *  edit screen still asks for it; Create dropped the field. */
-  pickupHint?: string;
-
   categoryId: string | null;
 }
 
@@ -47,7 +42,6 @@ export type ListingFieldName =
   | "payment"
   | "description"
   | "campus"
-  | "pickupHint"
   | "category";
 
 /** One thing wrong with a draft, named and explained. */
@@ -62,9 +56,6 @@ const TITLE_MAX = 200;
 
 /** Mirrors `char_length(description) <= 4000`. */
 const DESCRIPTION_MAX = 4000;
-
-/** Mirrors `char_length(pickup_hint) <= 200`. */
-const PICKUP_HINT_MAX = 200;
 
 /** Mirrors `listings_price_within_cap`: $100,000 in cents. A ceiling for
  *  typos, not expensive items -- an unbounded field once produced an $8.8
@@ -125,13 +116,6 @@ export function validateListing(draft: ListingDraft): ListingProblem | null {
 
   if (draft.campus === null) {
     return { field: "campus", message: "Pick the campus you'll hand this over at." };
-  }
-
-  if ((draft.pickupHint ?? "").length > PICKUP_HINT_MAX) {
-    return {
-      field: "pickupHint",
-      message: `Meetup details are limited to ${PICKUP_HINT_MAX} characters.`,
-    };
   }
 
   if (draft.categoryId === null) {
