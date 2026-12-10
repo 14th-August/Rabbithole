@@ -5,6 +5,7 @@
 */
 
 import { useIsFocused, useRouter } from "expo-router";
+import { useBottomTabBarHeight } from "expo-router/js-tabs";
 import { useEffect, useRef } from "react";
 import {
   FlatList,
@@ -52,6 +53,8 @@ const GRID_INSET = 64;
 */
 export default function Saved() {
   const insets = useSafeAreaInsets();
+  // The pill floats over this scene: its height, its 8pt lift and a 16pt gap.
+  const tabBarHeight = useBottomTabBarHeight();
   const router = useRouter();
   const { width } = useWindowDimensions();
 
@@ -102,7 +105,7 @@ export default function Saved() {
       <SavedBody
         feed={feed}
         cardWidth={cardWidth}
-        bottomInset={insets.bottom + 20}
+        bottomInset={tabBarHeight + insets.bottom + 24}
         onBrowse={() => router.push("/")}
         onSelectListing={overlay.selectListing}
       />
@@ -116,6 +119,7 @@ export default function Saved() {
         imageUrls={(overlay.detail?.data?.images ?? [])
           .map((image) => publicUrl(supabase, BUCKETS.listingImages, image.storage_path))
           .filter((url): url is string => url !== null)}
+        sellerAvatarUrl={publicUrl(supabase, BUCKETS.avatars, overlay.detail?.data?.seller.avatar_path ?? null)}
         viewerId={viewerId}
         onDismiss={overlay.dismiss}
         onMessageSeller={overlay.handleMessageSeller}
@@ -229,7 +233,7 @@ function SavedBody({ feed, cardWidth, bottomInset, onBrowse, onSelectListing }: 
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    // Transparent: AppBackground's gradient shows through.
+    // Unpainted: the tab scene behind it is white.
   },
   refreshSpinner: {
     // Read by RefreshControl's `tintColor` and `colors` props.

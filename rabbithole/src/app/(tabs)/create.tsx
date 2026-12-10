@@ -4,6 +4,7 @@
  * Holds the draft; the four-statement publish belongs to lib/queries/listings.
 */
 
+import { useBottomTabBarHeight } from "expo-router/js-tabs";
 import { useEffect, useState } from "react";
 import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -123,6 +124,8 @@ function toCategoryOptions(rows: readonly Category[]): SelectOption<string>[] {
 export default function Create() {
   const { session, profile } = useSession();
   const insets = useSafeAreaInsets();
+  // The pill floats over this scene: its height, its 8pt lift and a 16pt gap.
+  const tabBarHeight = useBottomTabBarHeight();
 
   const sellerId = session?.user.id ?? null;
   const draftKey = sellerId === null ? null : `${CREATE_DRAFT_PREFIX}${sellerId}`;
@@ -287,13 +290,9 @@ export default function Create() {
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          // The tab bar is a floating pill, not a bar the screen sits above, so
-          // nothing else keeps the submit button out from under it.
-          // The tab pill is 64 tall and sits `insets.bottom + 8` off the
-          // screen floor, so its top edge is at `insets.bottom + 72`. Anything
-          // less than that hides the button behind it; this is that floor plus
-          // 8 to breathe, and there is no room to take out below it.
-          { paddingBottom: insets.bottom + 20 },
+          // The tab pill floats over this scene, so nothing else keeps the
+          // submit button out from under it.
+          { paddingBottom: tabBarHeight + insets.bottom + 24 },
         ]}
         keyboardShouldPersistTaps="handled"
         // The floor. Without these the page rubber-bands on iOS and glows past
@@ -442,7 +441,7 @@ export default function Create() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    // Transparent: AppBackground's gradient shows through.
+    // Unpainted: the tab scene behind it is white.
   },
   content: {
     paddingTop: 8,

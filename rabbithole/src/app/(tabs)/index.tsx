@@ -5,6 +5,7 @@
 */
 
 import { useRouter } from "expo-router";
+import { useBottomTabBarHeight } from "expo-router/js-tabs";
 import { useEffect, useState } from "react";
 import {
   FlatList,
@@ -66,6 +67,8 @@ function toCategoryOptions(rows: readonly Category[]): SelectOption<string>[] {
 */
 export default function Discover() {
   const insets = useSafeAreaInsets();
+  // The pill floats over this scene: its height, its 8pt lift and a 16pt gap.
+  const tabBarHeight = useBottomTabBarHeight();
   const router = useRouter();
   const { width } = useWindowDimensions();
 
@@ -222,7 +225,7 @@ export default function Discover() {
         campus={campus}
         isFiltered={isFiltered}
         cardWidth={cardWidth}
-        bottomInset={insets.bottom + 20}
+        bottomInset={tabBarHeight + insets.bottom + 24}
         onReset={clearAllFilters}
         onPost={() => router.push("/create")}
         onSelectListing={overlay.selectListing}
@@ -237,6 +240,7 @@ export default function Discover() {
         imageUrls={(overlay.detail?.data?.images ?? [])
           .map((image) => publicUrl(supabase, BUCKETS.listingImages, image.storage_path))
           .filter((url): url is string => url !== null)}
+        sellerAvatarUrl={publicUrl(supabase, BUCKETS.avatars, overlay.detail?.data?.seller.avatar_path ?? null)}
         viewerId={viewerId}
         onDismiss={overlay.dismiss}
         onMessageSeller={overlay.handleMessageSeller}
@@ -378,7 +382,7 @@ function FeedBody({
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    // Transparent: AppBackground's gradient shows through.
+    // Unpainted: the tab scene behind it is white.
   },
   controls: {
     flexDirection: "row",

@@ -18,8 +18,8 @@ const SURFACE_CARD = "#FFFFFF";
 /** Sunken fill. The media box behind a photo that has not loaded. */
 const SURFACE_SUNKEN = "#EFF1F5";
 
-/** Hairline. Just enough to separate a card from the page behind it. */
-const HAIRLINE = "#E2E6ED";
+/** The selected blue, the same as the back arrow. The card's outline. */
+const BRAND_SELECTED = "#023b8b";
 
 /** Primary text. The title and the price. */
 const TEXT_PRIMARY = "#12161D";
@@ -144,7 +144,7 @@ const styles = StyleSheet.create({
     backgroundColor: SURFACE_CARD,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: HAIRLINE,
+    borderColor: BRAND_SELECTED,
     // Clips the photo to the radius.
     overflow: "hidden",
   },
@@ -215,14 +215,14 @@ const styles = StyleSheet.create({
     minHeight: 44,
     fontSize: 17,
     lineHeight: 22,
-    // The VIU logo's serif. Each weight is its own family, so no fontWeight.
-    fontFamily: "BodoniModa_600SemiBold",
+    // The campus line's face, not the headings' serif: a card is content.
+    fontFamily: "Figtree_400Regular",
     color: TEXT_PRIMARY,
   },
   metaLine: {
     flexDirection: "row",
-    // Baseline, not centre: 13/18 campus against 15/20 price sits visibly off
-    // when their boxes are centred instead of their text.
+    // Baseline: campus and price share 13/18, but the price's heavier weight
+    // still sits truer on a shared baseline than on centred boxes.
     alignItems: "baseline",
     gap: 8,
   },
@@ -236,8 +236,9 @@ const styles = StyleSheet.create({
     // Pushed right by the campus line's slack -- and still right when campus
     // is hidden, which space-between could not manage with one child.
     marginLeft: "auto",
-    fontSize: 15,
-    lineHeight: 20,
+    // The campus line's size; the weight and colour still mark it as the price.
+    fontSize: 13,
+    lineHeight: 18,
     fontFamily: "Figtree_600SemiBold",
     color: TEXT_PRIMARY,
   },

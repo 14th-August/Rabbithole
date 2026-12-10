@@ -17,17 +17,16 @@ import { DefaultTheme, Stack, ThemeProvider, type Theme } from "expo-router";
 import { StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
-import { AppBackground } from "@/components/AppBackground";
 import { BootScreen } from "@/components/BootScreen";
 import { WelcomeOverlay } from "@/components/WelcomeOverlay";
 import { SessionProvider, useSession } from "@/lib/verification";
 
-/** React Navigation's theme with a transparent background. Its default grey
- *  is painted by the navigator container itself -- under every screen and
- *  over AppBackground -- so transparent pages alone still showed flat grey. */
+/** React Navigation's theme with a white background. Its default grey is
+ *  painted by the navigator container itself, under every screen, so this is
+ *  the one place the page white lives. */
 const NAVIGATION_THEME: Theme = {
   ...DefaultTheme,
-  colors: { ...DefaultTheme.colors, background: "transparent" },
+  colors: { ...DefaultTheme.colors, background: "#FFFFFF" },
 };
 
 /*
@@ -44,7 +43,6 @@ const NAVIGATION_THEME: Theme = {
 export default function RootLayout() {
   return (
     <GestureHandlerRootView style={styles.gestureRoot}>
-      <AppBackground />
       <SessionProvider>
         <RootNavigator />
       </SessionProvider>
@@ -126,8 +124,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    // Transparent, so the one AppBackground behind the navigator shows on
-    // every screen; a page only paints where it means a surface (a card).
+    // Transparent, so the theme's white behind the navigator shows on every
+    // screen; a page only paints where it means a surface (a card).
     backgroundColor: "transparent",
   },
 });

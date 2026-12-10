@@ -401,7 +401,7 @@ function HeaderGlyphs() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    // Transparent: AppBackground's gradient shows through.
+    // Transparent: the navigator theme paints the page white.
   },
   profile: {
     position: "absolute",

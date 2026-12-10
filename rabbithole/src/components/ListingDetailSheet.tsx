@@ -1,5 +1,5 @@
 /*
- * Date: 2026-11-16
+ * Date: 2026-12-09
  * ListingDetailSheet: the centered popup a feed card taps through to.
  * Used by Discover, Saved, Uploads, and the conversation screen's "See details".
 */
@@ -7,6 +7,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { BlurView } from "expo-blur";
 import { Image } from "expo-image";
+import { useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { Button } from "@/components/Button";
@@ -14,13 +15,12 @@ import { FieldError } from "@/components/FieldError";
 import {
   formatCampus,
   formatCondition,
+  formatListingStatus,
   formatPaymentMethods,
   formatPrice,
 } from "@/lib/utils";
 import type { ListingDetail } from "@/types";
 
-/** Page background. The card's own content area, against the dimmed feed. */
-const SURFACE_PAGE = "#F7F8FA";
 /** Card white. The card's own surface, matching FilterSheet's. */
 const SURFACE_CARD = "#FFFFFF";
 /** Sunken fill. The no-photo placeholder. */
@@ -33,9 +33,11 @@ const TEXT_SECONDARY = "#4C5566";
 const TEXT_TERTIARY = "#6B7688";
 /** Placeholder grey. The no-photo glyph, matching ListingCard's own. */
 const PLACEHOLDER = "#9AA4B4";
+/** Hairline. The inactive photo dots. */
+const HAIRLINE = "#E2E6ED";
 
-/** Darkened brand blue. Message Seller while held -- the same value the tab
- *  bar's own selected state uses. */
+/** Darkened brand blue, the back arrow's. The card's outline, the close
+ *  glyph, the active photo dot, and Message Seller while held. */
 const BRAND_SELECTED = "#023b8b";
 
 /** What {@link ListingDetailSheet} needs from the Discover screen. */
@@ -50,6 +52,9 @@ export interface ListingDetailSheetProps {
    *  client is a screen wearing the wrong hat, the same reason ListingCard's
    *  own `imageUrl` is resolved by its caller. */
   imageUrls: string[];
+
+  /** The seller's avatar, resolved the same way; `null` shows their initial. */
+  sellerAvatarUrl: string | null;
 
   /** Hides "Message Seller" when the viewer is their own listing's seller. */
   viewerId: string | null;
@@ -75,14 +80,11 @@ export interface ListingDetailSheetProps {
 
 /*
 * Def: ListingDetailSheet
-* Desc: A centered, margined card over a dimmed backdrop -- plain `Modal`,
-* the same pattern FilterSheet already uses, not `@gorhom/bottom-sheet`.
-* That library is built for a sheet flush to the bottom edge, full width,
-* and cost three separate confirmed bugs on this stack (a portal that
-* wouldn't mount, a backdrop tap that never registered on web, a sheet
-* stranded mid-close on a navigation push) for exactly that shape -- a
-* margined, centered card doesn't need any of it, and a plain Modal's
-* `visible` prop has no equivalent stuck-animation state to strand.
+* Desc: A centered, margined card over a blurred backdrop -- plain `Modal`,
+* the same pattern FilterSheet uses (@gorhom/bottom-sheet cost three confirmed
+* bugs on this stack for a shape this card doesn't need). Per the card
+* wireframe: the close button, title, photos and seller row stay put, only the
+* details between the two rules scroll, and the action footer stays put too.
 * Return: the popup.
 */
 export function ListingDetailSheet({
@@ -91,6 +93,7 @@ export function ListingDetailSheet({
   isLoading,
   error,
   imageUrls,
+  sellerAvatarUrl,
   viewerId,
   onDismiss,
   onMessageSeller,
@@ -104,6 +107,10 @@ export function ListingDetailSheet({
   ownerActionError = null,
 }: ListingDetailSheetProps) {
   const isOwnListing = viewerId !== null && detail !== null && viewerId === detail.seller.id;
+  const isReady = !isLoading && error === null && detail !== null;
+
+  const showMessageSeller = isReady && !isOwnListing && onMessageSeller !== undefined;
+  const showOwnerActions = isReady && isOwnListing;
 
   return (
     <Modal
@@ -114,11 +121,8 @@ export function ListingDetailSheet({
       onRequestClose={onDismiss}
     >
       <View style={styles.overlay}>
-        {/* The backdrop is the dismiss target. Full-bleed and behind the card
-            in paint order, so a tap on the card reaches the card and a tap
-            anywhere else reaches this. BlurView for the blur itself; the
-            Pressable inside it carries the tap rather than needing a second
-            overlapping view. */}
+        {/* The backdrop is the dismiss target. Behind the card in paint order,
+            so a tap on the card reaches the card and anywhere else reaches this. */}
         <BlurView intensity={30} tint="dark" style={StyleSheet.absoluteFill}>
           <Pressable
             style={StyleSheet.absoluteFill}
@@ -129,46 +133,52 @@ export function ListingDetailSheet({
         </BlurView>
 
         <View style={styles.card}>
+          {/* Always rendered, loading and error included, so the card can
+              always be closed from inside it. */}
+          <View style={styles.header}>
+            <Pressable
+              onPress={onDismiss}
+              accessibilityRole="button"
+              accessibilityLabel="Close"
+              style={styles.close}
+            >
+              <Ionicons name="close" size={24} color={styles.closeGlyph.color} />
+            </Pressable>
+            {isReady ? (
+              <Text numberOfLines={2} style={styles.title}>
+                {detail.title}
+              </Text>
+            ) : null}
+          </View>
+
+          {isReady ? (
+            <>
+              <ImageGallery imageUrls={imageUrls} />
+
+              <View style={styles.sellerRow}>
+                <SellerAvatar url={sellerAvatarUrl} username={detail.seller.username} />
+                <Text numberOfLines={1} style={styles.sellerUsername}>
+                  {detail.seller.username}
+                </Text>
+                <Text style={styles.price}>{formatPrice(detail.price_cents)}</Text>
+              </View>
+            </>
+          ) : null}
+
           <ScrollView
-            style={styles.content}
-            contentContainerStyle={styles.contentContainer}
+            style={styles.details}
+            contentContainerStyle={styles.detailsContent}
             showsVerticalScrollIndicator={false}
           >
             {isLoading ? <LoadingState /> : null}
 
             {!isLoading && error !== null ? <ErrorState message={error} /> : null}
 
-            {!isLoading && error === null && detail !== null ? (
+            {isReady ? (
               <>
-                <Text style={styles.title}>{detail.title}</Text>
-
-                <ImageGallery imageUrls={imageUrls} />
-
-                {/* Each column is a locked flex:1 third -- the only way the
-                    middle one lands exactly centered regardless of how wide
-                    its neighbours are, and the only way a long username wraps
-                    onto a second line instead of pushing into them. */}
-                <View style={styles.sellerConditionPriceRow}>
-                  <Text style={styles.sellerUsername}>{detail.seller.username}</Text>
-                  <Text style={styles.condition}>{formatCondition(detail.condition)}</Text>
-                  <Text style={styles.price}>{formatPrice(detail.price_cents)}</Text>
-                </View>
-
-                <Text style={styles.description}>{detail.description}</Text>
-
-                {detail.meetup_spot !== null ? (
-                  <View style={styles.section}>
-                    <Text style={styles.sectionLabel}>Meetup details</Text>
-                    <Text style={styles.meetupName}>{detail.meetup_spot.name}</Text>
-                    {detail.meetup_spot.description !== null ? (
-                      <Text style={styles.meetupDescription}>
-                        {detail.meetup_spot.description}
-                      </Text>
-                    ) : null}
-                  </View>
-                ) : null}
-
                 <View style={styles.infoRows}>
+                  <InfoRow label="Status" value={formatListingStatus(detail.status)} />
+                  <InfoRow label="Condition" value={formatCondition(detail.condition)} />
                   <InfoRow label="Location" value={formatCampus(detail.campus)} />
                   <InfoRow
                     label="Payment method"
@@ -177,65 +187,65 @@ export function ListingDetailSheet({
                   <InfoRow label="Category" value={detail.category.name} />
                 </View>
 
-                {!isOwnListing && onMessageSeller !== undefined ? (
-                  <View style={styles.messageSellerBlock}>
-                    {messageError !== null ? <FieldError message={messageError} /> : null}
-                    <Button
-                      label="Message Seller"
-                      onPress={onMessageSeller}
-                      isPending={isSendingMessage}
-                      pressedColor={BRAND_SELECTED}
-                    />
-                  </View>
-                ) : null}
-
-                {isOwnListing ? (
-                  <View style={styles.messageSellerBlock}>
-                    {ownerActionError !== null ? <FieldError message={ownerActionError} /> : null}
-                    <View style={styles.ownerActionRow}>
-                      {onEdit !== undefined ? (
-                        <Button
-                          label="Edit"
-                          variant="primary"
-                          onPress={onEdit}
-                          style={styles.ownerActionButton}
-                        />
-                      ) : null}
-
-                      {/* Matches renew_listing's own check -- an active listing
-                          renews early, an expired one comes back; anything
-                          else (draft, reserved, sold, removed) has no button. */}
-                      {onRenew !== undefined &&
-                      (detail.status === "active" || detail.status === "expired") ? (
-                        <Button
-                          label="Renew"
-                          variant="primary"
-                          onPress={onRenew}
-                          isPending={isRenewing}
-                          style={styles.ownerActionButton}
-                        />
-                      ) : null}
-
-                      {/* Matches the listing's own edit policy -- a sold or
-                          already-removed listing has nothing left to delist. */}
-                      {onRemove !== undefined &&
-                      (detail.status === "draft" ||
-                        detail.status === "active" ||
-                        detail.status === "reserved") ? (
-                        <Button
-                          label="Remove"
-                          variant="primary"
-                          onPress={onRemove}
-                          isPending={isRemoving}
-                          style={styles.ownerActionButton}
-                        />
-                      ) : null}
-                    </View>
-                  </View>
-                ) : null}
+                {/* Last: the one free-text block, and where a seller says the
+                    meetup details -- the spot no longer gets its own section. */}
+                <View style={styles.section}>
+                  <Text style={styles.sectionLabel}>Description</Text>
+                  <Text style={styles.description}>{detail.description}</Text>
+                </View>
               </>
             ) : null}
           </ScrollView>
+
+          {showMessageSeller ? (
+            <View style={styles.footer}>
+              {messageError !== null ? <FieldError message={messageError} /> : null}
+              <Button
+                label="Message Seller"
+                onPress={onMessageSeller}
+                isPending={isSendingMessage}
+                pressedColor={BRAND_SELECTED}
+              />
+            </View>
+          ) : null}
+
+          {showOwnerActions ? (
+            <View style={styles.footer}>
+              {ownerActionError !== null ? <FieldError message={ownerActionError} /> : null}
+              {/* Stacked, full width: three in a row left each label cramped. */}
+              <View style={styles.ownerActions}>
+                {onEdit !== undefined ? (
+                  <Button label="Edit" variant="primary" onPress={onEdit} />
+                ) : null}
+
+                {/* Matches renew_listing's own check -- an active listing
+                    renews early, an expired one comes back. */}
+                {onRenew !== undefined &&
+                (detail.status === "active" || detail.status === "expired") ? (
+                  <Button
+                    label="Renew"
+                    variant="primary"
+                    onPress={onRenew}
+                    isPending={isRenewing}
+                  />
+                ) : null}
+
+                {/* Matches the listing's own edit policy -- a sold or
+                    already-removed listing has nothing left to delist. */}
+                {onRemove !== undefined &&
+                (detail.status === "draft" ||
+                  detail.status === "active" ||
+                  detail.status === "reserved") ? (
+                  <Button
+                    label="Remove"
+                    variant="primary"
+                    onPress={onRemove}
+                    isPending={isRemoving}
+                  />
+                ) : null}
+              </View>
+            </View>
+          ) : null}
         </View>
       </View>
     </Modal>
@@ -244,40 +254,99 @@ export function ListingDetailSheet({
 
 /*
 * Def: ImageGallery
-* Desc: A horizontal scroller over the listing's photos, or the same no-photo
-* glyph treatment ListingCard already uses when there are none.
-* Return: the gallery.
+* Desc: The photos, one full-width page at a time, swiped sideways, with dots
+* when there is more than one. The width is measured rather than assumed, so
+* each page is exactly the card's content width and paging lands centred.
+* Return: the gallery, or the no-photo glyph when there are none.
 */
 function ImageGallery({ imageUrls }: { imageUrls: string[] }) {
+  const [width, setWidth] = useState(0);
+  const [page, setPage] = useState(0);
+
   if (imageUrls.length === 0) {
     return (
-      <View style={styles.noPhoto} accessibilityRole="image" accessibilityLabel="No photo">
-        <Ionicons name="image-outline" size={32} color={styles.noPhotoGlyph.color} />
-      </View>
-    );
-  }
-
-  // Centered rather than inside the horizontal scroller below: a lone image
-  // left-anchored in a wide card reads as a layout accident, and there's
-  // nothing to scroll to.
-  if (imageUrls.length === 1) {
-    return (
-      <View style={styles.singlePhoto}>
-        <Image source={{ uri: imageUrls[0] }} style={styles.galleryImage} contentFit="cover" />
+      <View style={styles.gallery}>
+        <View style={styles.noPhoto} accessibilityRole="image" accessibilityLabel="No photo">
+          <Ionicons name="image-outline" size={32} color={styles.noPhotoGlyph.color} />
+        </View>
       </View>
     );
   }
 
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      contentContainerStyle={styles.galleryContent}
-    >
-      {imageUrls.map((url) => (
-        <Image key={url} source={{ uri: url }} style={styles.galleryImage} contentFit="cover" />
-      ))}
-    </ScrollView>
+    <View style={styles.gallery}>
+      {/* Measured here, inside the gallery's padding: measuring the padded
+          outer view made every page 48pt wider than the window it pages in,
+          so each swipe stopped partway into the next photo. */}
+      <View
+        style={styles.galleryFrame}
+        onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+      >
+        {width > 0 ? (
+          <ScrollView
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            scrollEnabled={imageUrls.length > 1}
+            onMomentumScrollEnd={(event) =>
+              setPage(Math.round(event.nativeEvent.contentOffset.x / width))
+            }
+            // Web has no momentum event; this keeps its dots in step.
+            onScroll={(event) => setPage(Math.round(event.nativeEvent.contentOffset.x / width))}
+            scrollEventThrottle={100}
+          >
+            {imageUrls.map((url) => (
+              <Image
+                key={url}
+                source={{ uri: url }}
+                // Inline: the measured width, a runtime value.
+                style={[styles.galleryImage, { width }]}
+                contentFit="cover"
+              />
+            ))}
+          </ScrollView>
+        ) : null}
+      </View>
+
+      {imageUrls.length > 1 ? (
+        <View
+          style={styles.dots}
+          accessible
+          accessibilityLabel={`Photo ${page + 1} of ${imageUrls.length}`}
+        >
+          {imageUrls.map((url, index) => (
+            <View key={url} style={[styles.dot, index === page ? styles.dotActive : null]} />
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/*
+* Def: SellerAvatar
+* Desc: The seller's photo in a small disc, or their initial when there is none
+* or it fails to load. Keyed on the failed URL, as MessageBox's is, so a new
+* photo gets a fresh try.
+* Return: the disc.
+*/
+function SellerAvatar({ url, username }: { url: string | null; username: string }) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const showPhoto = url !== null && url !== failedUrl;
+
+  return (
+    <View style={styles.avatar} accessible={false}>
+      {showPhoto ? (
+        <Image
+          source={{ uri: url }}
+          style={styles.avatarImage}
+          contentFit="cover"
+          onError={() => setFailedUrl(url)}
+        />
+      ) : (
+        <Text style={styles.avatarInitial}>{username.charAt(0).toUpperCase()}</Text>
+      )}
+    </View>
   );
 }
 
@@ -311,46 +380,62 @@ const styles = StyleSheet.create({
   overlay: {
     flex: 1,
     justifyContent: "center",
-    // Not "center": that sizes the card to its own content width instead of
-    // stretching it, which is what lets marginHorizontal below actually
-    // shrink it from the full width rather than being added on top of it.
+    // Not alignItems "center": that sizes the card to its content instead of
+    // stretching it, so marginHorizontal could no longer shrink it.
   },
   card: {
     marginHorizontal: 20,
     maxHeight: "80%",
     borderRadius: 20,
+    borderWidth: 1,
+    borderColor: BRAND_SELECTED,
     overflow: "hidden",
     backgroundColor: SURFACE_CARD,
   },
-  content: {
-    backgroundColor: SURFACE_PAGE,
-  },
-  contentContainer: {
-    // More room from the card's own edges than the sections get from each
-    // other -- the edge is the card's shape, the gap between sections below
-    // is their rhythm, and the two aren't the same knob.
-    paddingHorizontal: 24,
-    paddingTop: 16,
-    paddingBottom: 32,
-    gap: 12,
-  },
-  state: {
+  header: {
+    flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 32,
+    gap: 4,
+    paddingTop: 8,
+    paddingHorizontal: 12,
+    paddingBottom: 8,
+    minHeight: 60,
   },
-  stateText: {
-    fontSize: 16,
-    lineHeight: 22,
-    fontFamily: "Figtree_400Regular",
-    color: TEXT_SECONDARY,
+  close: {
+    // The 44pt floor around a 24pt glyph.
+    width: 44,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  closeGlyph: {
+    // Read by the `Ionicons` `color` prop, not applied as a style.
+    color: BRAND_SELECTED,
   },
   title: {
+    flex: 1,
     fontSize: 20,
     lineHeight: 26,
-    // The VIU logo's serif. Each weight is its own family, so no fontWeight.
-    fontFamily: "BodoniModa_600SemiBold",
-    letterSpacing: -0.2,
+    // The Location value's face, not the headings' serif: a card is content.
+    fontFamily: "Figtree_600SemiBold",
     color: TEXT_PRIMARY,
+  },
+  gallery: {
+    paddingHorizontal: 24,
+    gap: 8,
+  },
+  galleryFrame: {
+    // Square, clipped to the radius: each page fills it exactly.
+    width: "100%",
+    aspectRatio: 1,
+    borderRadius: 14,
+    overflow: "hidden",
+    backgroundColor: SURFACE_SUNKEN,
+  },
+  galleryImage: {
+    // Inline width (the measured frame); square, and `cover` fills it edge
+    // to edge, cropping rather than letterboxing.
+    aspectRatio: 1,
   },
   noPhoto: {
     width: "100%",
@@ -363,84 +448,49 @@ const styles = StyleSheet.create({
   noPhotoGlyph: {
     color: PLACEHOLDER,
   },
-  singlePhoto: {
+  dots: {
+    flexDirection: "row",
+    justifyContent: "center",
     alignItems: "center",
+    gap: 6,
   },
-  galleryContent: {
+  dot: {
+    width: 6,
+    height: 6,
+    borderRadius: 999,
+    backgroundColor: HAIRLINE,
+  },
+  dotActive: {
+    // Larger as well as blue, so the current photo never rests on colour alone.
+    width: 8,
+    height: 8,
+    backgroundColor: BRAND_SELECTED,
+  },
+  sellerRow: {
+    flexDirection: "row",
+    alignItems: "center",
     gap: 8,
+    paddingHorizontal: 24,
+    paddingVertical: 12,
   },
-  galleryImage: {
-    width: 240,
-    height: 240,
-    borderRadius: 14,
+  avatar: {
+    width: 32,
+    height: 32,
+    borderRadius: 999,
+    overflow: "hidden",
+    alignItems: "center",
+    justifyContent: "center",
     backgroundColor: SURFACE_SUNKEN,
   },
-  sellerConditionPriceRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
+  avatarImage: {
+    width: "100%",
+    height: "100%",
   },
-  condition: {
-    flex: 1,
-    textAlign: "center",
+  avatarInitial: {
     fontSize: 14,
     lineHeight: 19,
     fontFamily: "Figtree_600SemiBold",
-    color: TEXT_PRIMARY,
-  },
-  price: {
-    flex: 1,
-    textAlign: "right",
-    fontSize: 20,
-    lineHeight: 26,
-    fontFamily: "Figtree_700Bold",
-    color: TEXT_PRIMARY,
-  },
-  description: {
-    fontSize: 16,
-    lineHeight: 22,
-    fontFamily: "Figtree_400Regular",
     color: TEXT_SECONDARY,
-  },
-  section: {
-    gap: 2,
-  },
-  sectionLabel: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontFamily: "Figtree_600SemiBold",
-    color: TEXT_TERTIARY,
-  },
-  meetupName: {
-    fontSize: 16,
-    lineHeight: 22,
-    fontFamily: "Figtree_600SemiBold",
-    color: TEXT_PRIMARY,
-  },
-  meetupDescription: {
-    fontSize: 14,
-    lineHeight: 19,
-    fontFamily: "Figtree_400Regular",
-    color: TEXT_SECONDARY,
-  },
-  infoRows: {
-    gap: 8,
-  },
-  infoRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-  },
-  infoLabel: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontFamily: "Figtree_400Regular",
-    color: TEXT_TERTIARY,
-  },
-  infoValue: {
-    fontSize: 14,
-    lineHeight: 19,
-    fontFamily: "Figtree_600SemiBold",
-    color: TEXT_PRIMARY,
   },
   sellerUsername: {
     flex: 1,
@@ -449,17 +499,75 @@ const styles = StyleSheet.create({
     fontFamily: "Figtree_500Medium",
     color: TEXT_PRIMARY,
   },
-  messageSellerBlock: {
-    gap: 4,
+  price: {
+    fontSize: 20,
+    lineHeight: 26,
+    fontFamily: "Figtree_700Bold",
+    color: TEXT_PRIMARY,
   },
-  ownerActionRow: {
-    flexDirection: "row",
+  details: {
+    // Shrinks first when the card hits its 80% cap: only this region scrolls.
+    flexShrink: 1,
+  },
+  detailsContent: {
+    paddingHorizontal: 24,
+    paddingVertical: 16,
     gap: 12,
   },
-  ownerActionButton: {
-    // `primary`'s own width: "100%" sizes to the flex item's own content box,
-    // which three in one row never agree on -- flex's implicit flexBasis: 0%
-    // is what actually wins the three into even thirds.
-    flex: 1,
+  state: {
+    alignItems: "center",
+    paddingVertical: 32,
+  },
+  stateText: {
+    fontSize: 16,
+    lineHeight: 22,
+    fontFamily: "Figtree_400Regular",
+    color: TEXT_SECONDARY,
+  },
+  description: {
+    fontSize: 16,
+    lineHeight: 22,
+    fontFamily: "Figtree_400Regular",
+    color: TEXT_SECONDARY,
+  },
+  section: {
+    gap: 4,
+  },
+  sectionLabel: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontFamily: "Figtree_600SemiBold",
+    color: TEXT_TERTIARY,
+  },
+  infoRows: {
+    gap: 8,
+  },
+  infoRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  infoLabel: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontFamily: "Figtree_400Regular",
+    color: TEXT_TERTIARY,
+  },
+  infoValue: {
+    flexShrink: 1,
+    textAlign: "right",
+    fontSize: 14,
+    lineHeight: 19,
+    fontFamily: "Figtree_600SemiBold",
+    color: TEXT_PRIMARY,
+  },
+  footer: {
+    gap: 4,
+    paddingHorizontal: 24,
+    paddingTop: 12,
+    paddingBottom: 16,
+  },
+  ownerActions: {
+    gap: 8,
   },
 });
