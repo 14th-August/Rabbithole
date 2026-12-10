@@ -198,6 +198,7 @@ const HANDOFF_REFUSALS: Record<string, string> = {
   already_sold: "This item has already been sold.",
   listing_unavailable: "This listing is no longer available.",
   thread_closed: "This conversation is closed.",
+  not_both_messaged: "You can confirm once you've both sent a message.",
   not_confirmed: "There's nothing to undo.",
 };
 
