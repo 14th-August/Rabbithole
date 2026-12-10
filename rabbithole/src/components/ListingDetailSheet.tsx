@@ -247,9 +247,9 @@ export function ListingDetailSheet({
           {showOwnerActions ? (
             <View style={styles.footer}>
               {ownerActionError !== null ? <FieldError message={ownerActionError} /> : null}
-              {/* Edit filled and full width, the two lesser actions outlined
-                  and paired beneath it: three in one row left each label
-                  cramped, three stacked took half the sheet. */}
+              {/* Edit full width, Renew and Remove paired beneath it, all three
+                  filled: three in one row left each label cramped, three
+                  stacked took half the sheet. */}
               <View style={styles.ownerActions}>
                 {onEdit !== undefined ? (
                   <Button label="Edit" variant="primary" onPress={onEdit} />
@@ -260,7 +260,7 @@ export function ListingDetailSheet({
                     {onRenew !== undefined && isRenewable ? (
                       <Button
                         label="Renew"
-                        variant="outline"
+                        variant="primary"
                         onPress={onRenew}
                         isPending={isRenewing}
                         style={styles.ownerAction}
@@ -270,8 +270,7 @@ export function ListingDetailSheet({
                     {onRemove !== undefined && isRemovable ? (
                       <Button
                         label="Remove"
-                        variant="outline"
-                        destructive
+                        variant="primary"
                         onPress={onRemove}
                         isPending={isRemoving}
                         style={styles.ownerAction}
