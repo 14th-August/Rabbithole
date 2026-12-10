@@ -77,7 +77,6 @@ interface PersistedDraft {
   payments: PaymentMethod[];
   description: string;
   campus: Campus | null;
-  pickupHint: string;
   categoryId: string | null;
 }
 
@@ -140,7 +139,6 @@ export default function Create() {
   const [campus, setCampus] = useState<Campus | null>(
     restored?.campus ?? profile?.campus ?? null,
   );
-  const [pickupHint, setPickupHint] = useState(restored?.pickupHint ?? "");
   const [categoryId, setCategoryId] = useState<string | null>(restored?.categoryId ?? null);
   const [problem, setProblem] = useState<ListingProblem | null>(null);
 
@@ -176,14 +174,13 @@ export default function Create() {
         payments,
         description,
         campus,
-        pickupHint,
         categoryId,
       };
       localStorage.setItem(draftKey, JSON.stringify(draft));
     }, 500);
 
     return () => clearTimeout(timer);
-  }, [draftKey, title, condition, price, payments, description, campus, pickupHint, categoryId]);
+  }, [draftKey, title, condition, price, payments, description, campus, categoryId]);
 
   // `undefined` leaves the field unbounded. It only becomes a number once the
   // price already has two decimals, and goes back to `undefined` the moment one
@@ -208,7 +205,6 @@ export default function Create() {
     setPrice("");
     setPayments(["cash"]);
     setDescription("");
-    setPickupHint("");
     setCategoryId(null);
     setProblem(null);
 
@@ -233,7 +229,6 @@ export default function Create() {
       acceptsEtransfer: payments.includes("etransfer"),
       description,
       campus,
-      pickupHint,
       categoryId,
     });
 
@@ -255,8 +250,6 @@ export default function Create() {
       return;
     }
 
-    const trimmedHint = pickupHint.trim();
-
     const listing = await submit.run(
       supabase,
       {
@@ -267,10 +260,6 @@ export default function Create() {
         price_cents: priceCents,
         condition,
         campus,
-        // `null`, not `""`. The column is nullable and "no hint given" is not
-        // the same fact as "an empty hint", which is what an empty string
-        // would store.
-        pickup_hint: trimmedHint === "" ? null : trimmedHint,
         accepts_cash: payments.includes("cash"),
         accepts_etransfer: payments.includes("etransfer"),
       },
@@ -291,8 +280,9 @@ export default function Create() {
         contentContainerStyle={[
           styles.content,
           // The tab pill floats over this scene, so nothing else keeps the
-          // submit button out from under it.
-          { paddingBottom: tabBarHeight + insets.bottom + 24 },
+          // submit button out from under it. 48 leaves clear air between the
+          // button and the pill.
+          { paddingBottom: tabBarHeight + insets.bottom + 48 },
         ]}
         keyboardShouldPersistTaps="handled"
         // The floor. Without these the page rubber-bands on iOS and glows past
@@ -396,19 +386,6 @@ export default function Create() {
         </View>
 
         <View style={styles.group}>
-          <Text style={styles.groupLabel}>Meetup details (optional)</Text>
-          <Field
-            placeholder="Example: By the bus stop"
-            value={pickupHint}
-            onChangeText={setPickupHint}
-            multiline
-            maxLength={200}
-            style={styles.meetup}
-            error={problem?.field === "pickupHint" ? problem.message : null}
-          />
-        </View>
-
-        <View style={styles.group}>
           <Text style={styles.groupLabel}>Category</Text>
           <Select
             options={categoryOptions}
@@ -472,13 +449,6 @@ const styles = StyleSheet.create({
     // this switched off too, so both measure the same way.
     includeFontPadding: false,
     color: TEXT_TERTIARY,
-  },
-  meetup: {
-    // Two lines rather than the description's four. Same squared-off box, so
-    // the two read as the same kind of field at different weights — a meetup
-    // note is a sentence, a description is a paragraph.
-    minHeight: 64,
-    borderRadius: 14,
   },
   description: {
     // Four lines of a 22pt line height, so the box looks like somewhere to

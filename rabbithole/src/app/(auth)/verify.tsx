@@ -253,8 +253,8 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
     fontFamily: "Figtree_400Regular",
-    // Brand blue. The same literal as the Button fill and the app icon.
-    color: "#0165F2",
+    // Brand blue. The same literal as the Button fill and the back arrow.
+    color: "#023b8b",
     marginTop: 24,
   },
   firstField: {
@@ -298,6 +298,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
     fontFamily: "Figtree_400Regular",
-    color: "#0165F2",
+    color: "#023b8b",
   },
 });

@@ -292,7 +292,7 @@ const styles = StyleSheet.create({
     height: 8,
     borderRadius: 999,
     // Brand -- the unread mark.
-    backgroundColor: "#0165F2",
+    backgroundColor: "#023b8b",
   },
   skeletonText: {
     flex: 1,

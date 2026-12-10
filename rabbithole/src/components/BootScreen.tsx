@@ -51,7 +51,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     // Must equal `expo-splash-screen.backgroundColor` in app.json, which the OS
     // paints before any JavaScript runs. A mismatch flashes at the handover.
-    backgroundColor: "#0165F2",
+    backgroundColor: "#023b8b",
   },
   mark: {
     width: MARK_WIDTH,

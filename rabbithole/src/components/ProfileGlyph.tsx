@@ -14,7 +14,7 @@ import { BUCKETS, publicUrl } from "@/lib/queries/storage";
 import { supabase } from "@/lib/supabase";
 import { useSession } from "@/lib/verification";
 
-/** Brand, selected -- the bell's blue. The fallback glyph and the photo's ring. */
+/** Brand, selected -- the bell's blue. The fallback glyph. */
 const BRAND_SELECTED = "#023b8b";
 
 /** Neither glyph may slop inward: the bell sits flush against this box. */
@@ -72,8 +72,6 @@ const styles = StyleSheet.create({
     height: 30,
     borderRadius: 999,
     overflow: "hidden",
-    borderWidth: 1.5,
-    borderColor: BRAND_SELECTED,
     // Input fill, while the photo loads.
     backgroundColor: "#EFF1F5",
   },

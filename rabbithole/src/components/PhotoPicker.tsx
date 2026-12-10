@@ -14,7 +14,7 @@ import { normalizeToJpeg } from "@/lib/images";
 import type { ImageAsset } from "@/lib/queries/storage";
 
 /** Brand blue. The add glyph, and the cover badge. */
-const BRAND = "#0165F2";
+const BRAND = "#023b8b";
 
 /** On brand: the cover badge label. */
 const ON_BRAND = "#FFFFFF";

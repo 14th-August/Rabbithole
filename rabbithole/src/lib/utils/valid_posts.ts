@@ -31,8 +31,9 @@ export interface ListingDraft {
   campus: Campus | null;
 
   /** Free text describing where to meet. Optional, and distinct from campus
-   *  above it -- that is what the feed filters on, this is extra. */
-  pickupHint: string;
+   *  above it -- that is what the feed filters on, this is extra. Only the
+   *  edit screen still asks for it; Create dropped the field. */
+  pickupHint?: string;
 
   categoryId: string | null;
 }
@@ -126,7 +127,7 @@ export function validateListing(draft: ListingDraft): ListingProblem | null {
     return { field: "campus", message: "Pick the campus you'll hand this over at." };
   }
 
-  if (draft.pickupHint.length > PICKUP_HINT_MAX) {
+  if ((draft.pickupHint ?? "").length > PICKUP_HINT_MAX) {
     return {
       field: "pickupHint",
       message: `Meetup details are limited to ${PICKUP_HINT_MAX} characters.`,

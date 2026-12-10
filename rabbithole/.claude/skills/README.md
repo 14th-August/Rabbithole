@@ -36,7 +36,7 @@ The greps are the part worth extending. Each one encodes a rule from
 | --- | --- |
 | `@/theme` or `useTheme` anywhere in `src` | the theme module is gone; styles are file-scoped |
 | `lib/supabase` imported by screens for data | "no screen calls the database directly" |
-| `#0165F2` and the mark width versus `app.json` | the splash handover must not flicker |
+| `#023b8b` and the mark width versus `app.json` | the splash handover must not flicker |
 
 **A rule that can be grepped should be grepped.** A written rule is a hope; a check
 in the brief is a fact, reported every morning without anyone remembering to look.
