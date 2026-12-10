@@ -9,6 +9,9 @@ import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+/** Brand, selected -- the same blue as a selected tab. The back arrow and the title. */
+const BRAND_SELECTED = "#023b8b";
+
 /** Matches conversation/[id].tsx's own back-chevron tap area. */
 const BACK_HIT_SLOP = { top: 8, bottom: 8, left: 8, right: 8 };
 
@@ -81,8 +84,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   backIcon: {
-    // Brand, selected -- the same blue as a selected tab, on every back button.
-    color: "#023b8b",
+    // Read by the `Ionicons` `color` prop, not applied as a style.
+    color: BRAND_SELECTED,
   },
   title: {
     fontSize: 24,
@@ -90,7 +93,7 @@ const styles = StyleSheet.create({
     // The VIU logo's serif. Each weight is its own family, so no fontWeight.
     fontFamily: "BodoniModa_700Bold",
     letterSpacing: -0.3,
-    // Primary text.
-    color: "#12161D",
+    // The back arrow's blue, so arrow and title read as one header.
+    color: BRAND_SELECTED,
   },
 });

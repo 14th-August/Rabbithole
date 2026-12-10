@@ -5,6 +5,7 @@
 */
 
 import { Image } from "expo-image";
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { formatRelativeTime } from "@/lib/utils";
@@ -61,6 +62,10 @@ export function MessageBox({
   onPress,
 }: MessageBoxProps) {
   const initial = username.trim().charAt(0).toUpperCase();
+  // The URL that failed to load, so the initial shows instead. Keyed on the
+  // URL rather than a boolean: a new photo for the same row gets a fresh try.
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const avatarFailed = avatarUrl !== null && avatarUrl === failedUrl;
   const preview = isOwnLastMessage ? `You: ${lastMessage}` : lastMessage;
 
   return (
@@ -72,12 +77,14 @@ export function MessageBox({
       style={({ pressed }) => [styles.row, pressed ? styles.rowPressed : null]}
     >
       <View style={styles.avatar}>
-        {avatarUrl ? (
+        {avatarUrl && !avatarFailed ? (
           <Image
             source={{ uri: avatarUrl }}
             style={styles.avatarImage}
             contentFit="cover"
             accessible={false}
+            // A missing object 404s; the initial is a better face than a hole.
+            onError={() => setFailedUrl(avatarUrl)}
           />
         ) : (
           <Text style={styles.avatarInitial}>{initial}</Text>
@@ -128,8 +135,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginRight: 12,
     overflow: "hidden",
-    // Placeholder fill until the avatar query lands.
-    backgroundColor: "#000000",
+    // Input fill: the disc behind the initial, and under a loading photo.
+    backgroundColor: "#EFF1F5",
   },
   avatarImage: {
     width: "100%",
@@ -138,8 +145,8 @@ const styles = StyleSheet.create({
   avatarInitial: {
     fontSize: 18,
     fontFamily: "Figtree_700Bold",
-    // White, so the initial reads against the black placeholder fill.
-    color: "#FFFFFF",
+    // Secondary text on the input-fill disc: 6.6:1.
+    color: "#4C5566",
   },
   body: {
     flex: 1,

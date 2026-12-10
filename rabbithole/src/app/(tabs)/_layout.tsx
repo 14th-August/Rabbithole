@@ -20,16 +20,16 @@ import { useSession } from "@/lib/verification";
 /** Brand blue. The plus at rest, and the same value as the app icon and splash. */
 const BRAND = "#0165F2";
 
-/** The darkened brand blue a selected tab wears — the plus included. */
+/** The darkened brand blue a selected tab wears — the plus and every label included. */
 const BRAND_SELECTED = "#023b8b";
 
-/** The pill's own surface. */
+/** The pill's own surface, and each tab scene's page white. */
 const SURFACE = "#FFFFFF";
 
 /** On brand: the plus glyph, against its blue fill. */
 const ON_BRAND = "#FFFFFF";
 
-/** Primary text. The labels, the profile glyph, and the pill's shadow. */
+/** Primary text. The profile glyph and the pill's shadow. */
 const TEXT_PRIMARY = "#12161D";
 
 /** Tertiary text. The tabs you are not on. */
@@ -83,17 +83,18 @@ export default function TabLayout() {
       {/* Same reach as SavesProvider, for the same reason: NotificationsButton
           and ProfileButton below read this across the same tab-group boundary. */}
       <OverlayProvider>
-        {/* Transparent, strip included: AppBackground shows around the pill. */}
+        {/* The pill floats over the scenes, so cards scroll behind it rather
+            than being cut off at a scene edge above it. */}
         <View style={styles.screen}>
           <Tabs
             screenOptions={{
               headerShown: false,
-              // React Navigation paints each tab's scene with its theme grey;
-              // transparent lets AppBackground through.
+              // Opaque white: visited tabs stay mounted behind this one.
               sceneStyle: styles.scene,
               tabBarActiveTintColor: styles.tabIconSelected.color,
               tabBarInactiveTintColor: styles.tabIcon.color,
-              // An explicit colour in here beats the active tint, keeping labels black.
+              // An explicit colour in here beats the active tint, so every label
+              // wears the selected blue; the icon's fill carries selection.
               tabBarLabelStyle: styles.tabLabel,
               tabBarItemStyle: styles.tabBarItem,
               // Inline: a runtime inset, which a StyleSheet cannot hold.
@@ -276,9 +277,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scene: {
-    backgroundColor: "transparent",
+    // Page background.
+    backgroundColor: SURFACE,
   },
   tabBar: {
+    // Floats: the scenes run the full height under it. Each list pads its own
+    // end by useBottomTabBarHeight so the last row clears the pill.
+    position: "absolute",
     // The pill the buttons and fields already wear.
     borderRadius: 999,
     // Not `left`/`right` — the base style sets `start`/`end`, which win.
@@ -293,8 +298,11 @@ const styles = StyleSheet.create({
     // the safe-area inset as padding inside it and squashes the icons.
     paddingTop: 0,
     paddingBottom: 0,
-    // On a pill the default hairline draws a chord across the curve.
-    borderTopWidth: 0,
+    // An outline all the way round, in the back arrow's blue. Not the default
+    // top hairline, which on a pill draws a chord across the curve.
+    borderWidth: 1,
+    borderTopWidth: 1,
+    borderColor: BRAND_SELECTED,
     // Grey and soft — a surface lifted off the page, not a light.
     shadowColor: TEXT_PRIMARY,
     shadowOffset: { width: 0, height: 4 },
@@ -315,8 +323,8 @@ const styles = StyleSheet.create({
     // A point under React Navigation's default of 10.
     fontFamily: "Figtree_400Regular",
     fontSize: 9,
-    // Primary text, both states.
-    color: TEXT_PRIMARY,
+    // The selected blue, both states -- the same as the back arrow.
+    color: BRAND_SELECTED,
   },
   tabIcon: {
     // Read by `tabBarInactiveTintColor`, not applied as a style.

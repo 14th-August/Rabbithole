@@ -687,6 +687,7 @@ function Thread({ conversation }: { conversation: ConversationSummary }) {
         imageUrls={(detail?.data?.images ?? [])
           .map((image) => publicUrl(supabase, BUCKETS.listingImages, image.storage_path))
           .filter((url): url is string => url !== null)}
+        sellerAvatarUrl={publicUrl(supabase, BUCKETS.avatars, detail?.data?.seller.avatar_path ?? null)}
         viewerId={viewerId}
         onDismiss={() => setDetailListingId(null)}
       />
@@ -1092,7 +1093,7 @@ function Composer({
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    // Transparent: AppBackground's gradient shows through.
+    // Transparent: the navigator theme paints the page white.
   },
   state: {
     flex: 1,

@@ -6,8 +6,10 @@
 */
 
 import { useIsFocused, useRouter } from "expo-router";
+import { useBottomTabBarHeight } from "expo-router/js-tabs";
 import { useEffect, useRef } from "react";
 import { FlatList, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/Button";
 import { FieldError } from "@/components/FieldError";
@@ -38,6 +40,9 @@ export default function Messages() {
   const viewerId = session?.user.id ?? null;
 
   const feed = useConversationsFeed(supabase, viewerId);
+  const insets = useSafeAreaInsets();
+  // The pill floats over this scene: its height, its 8pt lift and a 16pt gap.
+  const tabBarHeight = useBottomTabBarHeight();
 
   const isFocused = useIsFocused();
   const wasFocused = useRef(isFocused);
@@ -57,6 +62,7 @@ export default function Messages() {
       <MessagesBody
         feed={feed}
         viewerId={viewerId}
+        bottomInset={tabBarHeight + insets.bottom + 24}
         onOpen={(id) => router.push({ pathname: "/conversation/[id]", params: { id } })}
       />
     </View>
@@ -67,6 +73,8 @@ export default function Messages() {
 interface MessagesBodyProps {
   feed: ConversationsFeedState;
   viewerId: string | null;
+  /** Clears the floating tab pill under the last row. */
+  bottomInset: number;
   onOpen: (id: string) => void;
 }
 
@@ -76,7 +84,7 @@ interface MessagesBodyProps {
 * rows. Same branch order Saved uses, for the same reason.
 * Return: whichever state applies.
 */
-function MessagesBody({ feed, viewerId, onOpen }: MessagesBodyProps) {
+function MessagesBody({ feed, viewerId, bottomInset, onOpen }: MessagesBodyProps) {
   if (feed.isLoading) return <InboxSkeleton />;
 
   if (feed.error !== null && feed.items.length === 0) {
@@ -100,6 +108,8 @@ function MessagesBody({ feed, viewerId, onOpen }: MessagesBodyProps) {
     <FlatList
       data={feed.items}
       keyExtractor={(item) => item.id}
+      // Inline: a runtime inset.
+      contentContainerStyle={{ paddingBottom: bottomInset }}
       renderItem={({ item }) => (
         <MessageBox
           username={item.other_party.username}
@@ -142,7 +152,7 @@ function InboxSkeleton() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    // Transparent: AppBackground's gradient shows through.
+    // Unpainted: the tab scene behind it is white.
   },
   state: {
     flex: 1,

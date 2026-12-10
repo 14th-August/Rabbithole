@@ -83,7 +83,7 @@ the literal into the file that needs it.
 
 | Role | Value |
 | --- | --- |
-| Page background | The `AppBackground` gradient (`#FFFFFF` → `#EEF1F5` → `#C3CEE0` → `#8A9CC0`); pages are transparent |
+| Page background | `#FFFFFF`, painted by the navigator theme; pages are transparent |
 | Card / auth page | `#FFFFFF` |
 | Input fill | `#EFF1F5` |
 | Hairline | `#E2E6ED` |
