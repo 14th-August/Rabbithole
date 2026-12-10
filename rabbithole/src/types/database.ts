@@ -888,6 +888,7 @@ export type Database = {
           created_at: string;
           id: string;
           last_active_at: string | null;
+          must_change_password: boolean;
           notify_listing_expiry: boolean;
           notify_messages: boolean;
           notify_new_listings: boolean;
@@ -908,6 +909,7 @@ export type Database = {
           created_at?: string;
           id: string;
           last_active_at?: string | null;
+          must_change_password?: boolean;
           notify_listing_expiry?: boolean;
           notify_messages?: boolean;
           notify_new_listings?: boolean;
@@ -927,6 +929,7 @@ export type Database = {
           created_at?: string;
           id?: string;
           last_active_at?: string | null;
+          must_change_password?: boolean;
           notify_listing_expiry?: boolean;
           notify_messages?: boolean;
           notify_new_listings?: boolean;
@@ -1360,6 +1363,7 @@ export type Database = {
           created_at: string;
           id: string;
           last_active_at: string | null;
+          must_change_password: boolean;
           notify_listing_expiry: boolean;
           notify_messages: boolean;
           notify_new_listings: boolean;
@@ -1379,6 +1383,7 @@ export type Database = {
           created_at?: string | null;
           id?: string | null;
           last_active_at?: string | null;
+          must_change_password?: boolean | null;
           notify_listing_expiry?: boolean | null;
           notify_messages?: boolean | null;
           notify_new_listings?: boolean | null;
@@ -1397,6 +1402,7 @@ export type Database = {
           created_at?: string | null;
           id?: string | null;
           last_active_at?: string | null;
+          must_change_password?: boolean | null;
           notify_listing_expiry?: boolean | null;
           notify_messages?: boolean | null;
           notify_new_listings?: boolean | null;
@@ -1457,6 +1463,7 @@ export type Database = {
         Returns: undefined;
       };
       before_user_created_viu_gate: { Args: { event: Json }; Returns: Json };
+      begin_password_reset: { Args: Record<PropertyKey, never>; Returns: undefined };
       cancel_order: { Args: { p_order_id: string }; Returns: undefined };
       confirm_handoff: { Args: { p_order_id: string }; Returns: undefined };
       confirm_item_handoff: { Args: { p_conversation_id: string }; Returns: undefined };

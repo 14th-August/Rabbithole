@@ -20,6 +20,9 @@ import { useAsync } from "@/lib/hooks";
 
 const HIT_SLOP = { top: 8, bottom: 8, left: 8, right: 8 };
 
+/** Grows the 18pt "Forgot password?" line to the 44pt tap floor. */
+const LINK_HIT_SLOP = { top: 13, bottom: 13, left: 8, right: 8 };
+
 /*
 * Shape of the SignInForm object to send to supabase
 */
@@ -157,6 +160,19 @@ export default function SignIn() {
         }
       />
 
+      <Pressable
+        onPress={() =>
+          router.push({ pathname: "/forgot-password", params: { email: form.email.trim() } })
+        }
+        disabled={submit.isPending}
+        accessibilityRole="link"
+        accessibilityLabel="Forgot password?"
+        hitSlop={LINK_HIT_SLOP}
+        style={styles.forgot}
+      >
+        <Text style={styles.forgotText}>Forgot password?</Text>
+      </Pressable>
+
       {/*
         Same inline treatment as a field error, but attached to no field. The
         server returns `invalid_credentials` for a wrong password and an unknown
@@ -219,6 +235,17 @@ const styles = StyleSheet.create({
   },
   field: {
     marginTop: 12,
+  },
+  forgot: {
+    alignSelf: "flex-end",
+    marginTop: 12,
+  },
+  forgotText: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontFamily: "Figtree_500Medium",
+    // Brand blue, as the Sign up link.
+    color: "#023b8b",
   },
   submit: {
     marginTop: 24,

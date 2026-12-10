@@ -5,14 +5,18 @@
 
 export {
   changePassword,
+  confirmPasswordReset,
   confirmSignUp,
   deleteAccount,
   isUsernameAvailable,
+  requestPasswordReset,
   resendSignUpCode,
   RESEND_COOLDOWN_SECONDS,
+  setNewPassword,
   signIn,
   signOut,
   signUp,
+  WRONG_CURRENT_PASSWORD,
 } from "./auth";
 export type { SignInOutcome } from "./auth";
 
@@ -25,4 +29,4 @@ export { MAX_SESSION_AGE_DAYS } from "./sessionAge";
 
 export { consumeWelcome, markWelcomePending } from "./welcome";
 
-export { isCampusEmail, isValidEmail, validateUsername } from "./validation";
+export { isCampusEmail, isValidEmail, PASSWORD_MIN, validateUsername } from "./validation";

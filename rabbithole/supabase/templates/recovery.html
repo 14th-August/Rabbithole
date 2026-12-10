@@ -1,0 +1,79 @@
+<!--
+  Password reset email.
+
+  Same markup as confirmation.html, for the same reasons -- tables, inline
+  styles, an absolute logo URL; read that file's header before changing either.
+  Sends a 6-digit code ({{ .Token }}), never a link: the app's forgot-password
+  flow redeems it with verifyOtp type "recovery" on the code screen.
+
+  The hosted project needs the equivalent set by hand:
+  Dashboard -> Auth -> Email Templates -> Reset Password.
+-->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+       style="margin:0; padding:0; background-color:#F7F8FA;">
+  <tr>
+    <td align="center" style="padding:32px 16px;">
+
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+             style="max-width:480px; background-color:#FFFFFF; border-radius:14px; overflow:hidden;">
+
+        <!-- Brand band. The rabbit carries alt text because many clients block
+             remote images by default, and the email must still make sense. -->
+        <tr>
+          <td align="center" style="background-color:#023b8b; padding:28px 24px;">
+            <img src="https://raw.githubusercontent.com/14th-August/Rabbithole/main/rabbithole/assets/images/logo-round.png"
+                 width="64" height="64" alt="Rabbithole"
+                 style="display:block; width:64px; height:64px; border-radius:32px; border:0; outline:none; text-decoration:none;">
+          </td>
+        </tr>
+
+        <tr>
+          <td style="padding:32px 32px 8px 32px;">
+            <h1 style="margin:0; font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif; font-size:22px; line-height:28px; font-weight:700; color:#12161D; text-align:center;">
+              Reset your password
+            </h1>
+          </td>
+        </tr>
+
+        <tr>
+          <td style="padding:0 32px 24px 32px;">
+            <p style="margin:0; font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif; font-size:15px; line-height:22px; color:#4C5566; text-align:center;">
+              Enter this code in the app, then choose a new password.
+            </p>
+          </td>
+        </tr>
+
+        <!-- The code. Its own table so the tinted card hugs the digits rather
+             than stretching edge to edge. -->
+        <tr>
+          <td align="center" style="padding:0 32px 8px 32px;">
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td align="center" style="background-color:#E5F0FF; border-radius:10px; padding:18px 28px;">
+                  <span style="font-family:'SF Mono',Menlo,Consolas,monospace; font-size:32px; line-height:38px; font-weight:700; letter-spacing:8px; color:#023b8b;">
+                    {{ .Token }}
+                  </span>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+
+        <tr>
+          <td style="padding:20px 32px 32px 32px;">
+            <p style="margin:0; font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif; font-size:13px; line-height:19px; color:#6B7688; text-align:center;">
+              The code expires in one hour and works once. If you didn&rsquo;t ask to
+              reset your password, ignore this email &mdash; your password stays the same.
+            </p>
+          </td>
+        </tr>
+
+      </table>
+
+      <p style="margin:20px 0 0 0; font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif; font-size:12px; line-height:18px; color:#9AA4B4; text-align:center;">
+        Rabbithole &middot; a marketplace for university students on Vancouver Island
+      </p>
+
+    </td>
+  </tr>
+</table>

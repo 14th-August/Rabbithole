@@ -5,11 +5,19 @@
 */
 
 import type { Session } from "@supabase/supabase-js";
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 
 import type { MyProfile } from "@/types";
 
 import { getMyProfile } from "../queries/profiles";
+import { getResetPending, subscribeResetPending } from "./resetPending";
 import { isSessionStale } from "./sessionAge";
 import { supabase } from "../supabase";
 
@@ -41,6 +49,14 @@ interface SessionState {
    * address" are different claims.
    */
   isVerified: boolean;
+
+  /** Signed in, and the first profile read for this user hasn't answered.
+   *  The root layout waits on it so the reset gate never opens a frame late. */
+  isProfileLoading: boolean;
+
+  /** A password reset is under way: the app shows only Choose a new password.
+   *  The server flag, or the moment between redeeming a code and setting it. */
+  mustChangePassword: boolean;
 
   /** Re-reads the profile -- after an edit, so every screen shows it at once. */
   refreshProfile: () => void;
@@ -158,12 +174,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // user-switch clear the profile on render, instead of an effect writing
   // `null` and cascading a render.
   const profile = loaded?.userId === userId ? loaded.profile : null;
+  const isResetPending = useSyncExternalStore(subscribeResetPending, getResetPending);
 
   const value: SessionState = {
     session,
     profile,
     isLoading,
     isVerified: session?.user.email_confirmed_at != null,
+    isProfileLoading: userId !== null && loaded?.userId !== userId,
+    mustChangePassword: userId !== null && (isResetPending || profile?.must_change_password === true),
     refreshProfile: () => setProfileReloadKey((key) => key + 1),
   };
 
