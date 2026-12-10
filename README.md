@@ -217,17 +217,6 @@ import logo from "@/assets/images/logo-round.png";     // → assets/
 
 Import from a folder's barrel (`@/types`), not from files inside it, so the internal split stays free to change.
 
-## Project Status
-
-- ✅ Expo SDK 57 project, TypeScript strict mode, path aliases, ESLint
-- ✅ Supabase backend — schema, RLS policies, storage buckets, seed data
-- ✅ VIU email gate enforced server-side by a Before User Created auth hook
-- ✅ Authentication — sign-up, email confirmation by code, sign-in, session guard
-- ✅ Design tokens, app icon, splash screen, and Android adaptive icon
-- 🚧 Tab screens are still placeholders pending the feed, listings, and messaging
-- ⬜ Payments deferred to v2 on purpose — v1 settles in person
-- ⬜ No test suite yet
-
 ## License
 
 [MIT](LICENSE)
