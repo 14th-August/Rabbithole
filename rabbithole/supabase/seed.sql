@@ -126,9 +126,7 @@ update public.profiles set
   bio              = 'Fourth-year bio. Mostly selling textbooks I am done with.',
   campus           = 'nanaimo',
   avatar_path      = 'avatars/00000000-0000-4000-8000-000000000001/avatar.jpg',
-  last_active_at   = now() - interval '2 hours',
-  viu_verified_at  = now() - interval '420 days',
-  completed_sales  = 11
+  last_active_at   = now() - interval '2 hours'
 where id = '00000000-0000-4000-8000-000000000001';
 
 update public.profiles set
@@ -136,9 +134,7 @@ update public.profiles set
   bio              = null,
   campus           = 'nanaimo',
   avatar_path      = 'avatars/00000000-0000-4000-8000-000000000002/avatar.jpg',
-  last_active_at   = now() - interval '1 day',
-  viu_verified_at  = now() - interval '210 days',
-  completed_sales  = 4
+  last_active_at   = now() - interval '1 day'
 where id = '00000000-0000-4000-8000-000000000002';
 
 -- New seller: no reviews at all, no avatar, no bio, and last-active hidden.
@@ -150,22 +146,15 @@ update public.profiles set
   campus           = 'cowichan',
   avatar_path      = null,
   last_active_at   = now() - interval '20 minutes',
-  show_last_active = false,
-  viu_verified_at  = now() - interval '4 days',
-  completed_sales  = 0
+  show_last_active = false
 where id = '00000000-0000-4000-8000-000000000003';
 
--- Follows are turned off on this profile — the Follow button must render as
--- unavailable rather than failing on tap.
 update public.profiles set
   username         = 'misty_alder',
   bio              = 'Leaving the island in April. Everything must go.',
   campus           = 'nanaimo',
   avatar_path      = 'avatars/00000000-0000-4000-8000-000000000004/avatar.jpg',
-  last_active_at   = now() - interval '6 days',
-  allow_follows    = false,
-  viu_verified_at  = now() - interval '60 days',
-  completed_sales  = 1
+  last_active_at   = now() - interval '6 days'
 where id = '00000000-0000-4000-8000-000000000004';
 
 update public.profiles set
@@ -173,9 +162,7 @@ update public.profiles set
   bio              = 'Chem major. Fast replies, cash preferred.',
   campus           = 'nanaimo',
   avatar_path      = 'avatars/00000000-0000-4000-8000-000000000005/avatar.jpg',
-  last_active_at   = now() - interval '5 minutes',
-  viu_verified_at  = now() - interval '300 days',
-  completed_sales  = 6
+  last_active_at   = now() - interval '5 minutes'
 where id = '00000000-0000-4000-8000-000000000005';
 
 -- ---------------------------------------------------------------------------
@@ -404,7 +391,7 @@ join (values
 cross join lateral generate_series(0, counts.n - 1) as gs(position);
 
 -- ---------------------------------------------------------------------------
--- Saved listings and follows
+-- Saved listings
 -- ---------------------------------------------------------------------------
 
 -- What the Saved tab shows for Alex.
@@ -413,17 +400,9 @@ insert into public.saved_listings (user_id, listing_id) values
   ('00000000-0000-4000-8000-000000000005', '20000000-0000-4000-8000-000000000003'),
   ('00000000-0000-4000-8000-000000000005', '20000000-0000-4000-8000-000000000006');
 
--- Alex follows two sellers, and wants alerts from only one of them. Nobody
--- follows misty_alder, because that profile has allow_follows = false and the
--- trigger would reject the row — which is itself worth knowing works.
-insert into public.follows (follower_id, followed_id, notify) values
-  ('00000000-0000-4000-8000-000000000005', '00000000-0000-4000-8000-000000000001', true),
-  ('00000000-0000-4000-8000-000000000005', '00000000-0000-4000-8000-000000000002', false),
-  ('00000000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000001', true);
-
--- One block, between two users who share no conversation and no follow, so it
+-- One block, between two users who share no conversation, so it
 -- exercises the policy without rewriting anything else in the seed. devon
--- cannot be messaged or followed by priya, and priya cannot tell.
+-- cannot be messaged by priya, and priya cannot tell.
 insert into public.blocks (blocker_id, blocked_id) values
   ('00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000003');
 
@@ -556,17 +535,6 @@ insert into public.conversations (id, listing_id, buyer_id, seller_id, created_a
 -- read_at is set explicitly rather than left to mark_conversation_read(), so
 -- the unread badge has something to count on a fresh reset.
 --
--- Inserting these also fires refresh_response_metrics(), so the seeded sellers
--- end up with real response_rate and median_response_minutes rather than
--- hand-written ones. Three outcomes, on purpose:
---
---   tidal_heron / kelp_quay — asked and answered: 1.000, with a real median.
---   north_cove              — asked twice in one thread and never answered:
---                             0.000 with a NULL median. The profile has to
---                             render a rate with no time beside it.
---   misty_alder             — a thread with no buyer message in it, so nothing
---                             is answerable and both stay NULL. "No data" and
---                             "never replies" are different facts.
 insert into public.messages (conversation_id, sender_id, body, created_at, read_at) values
   ('40000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000005',
    'Hi! Is the Campbell still available?', now() - interval '2 days', now() - interval '2 days'),

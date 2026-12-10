@@ -21,7 +21,6 @@ export interface ProfileEdit {
   campus: Campus | null;
   avatar_path: string | null;
   show_last_active: boolean;
-  allow_follows: boolean;
   notify_messages: boolean;
   notify_orders: boolean;
   notify_new_listings: boolean;

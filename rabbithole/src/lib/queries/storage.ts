@@ -1,6 +1,6 @@
 /*
  * Date: 2026-10-30
- * Storage object paths, public URLs, the listing-photo upload, and chat media.
+ * Storage object paths, public URLs, listing-photo and avatar uploads, and chat media.
  * Used by createListing, the Discover feed for publicUrl, and useThread.
 */
 
@@ -25,6 +25,20 @@ export const BUCKETS = {
 } as const;
 
 export type BucketName = (typeof BUCKETS)[keyof typeof BUCKETS];
+
+/*
+* Def: readImageBytes
+* Desc: A picked or re-encoded photo's bytes. Native reads through
+* expo-file-system (see the import's comment); web has no file system there,
+* but the picker's blob URL fetches fine, so it reads that.
+* Return: the bytes; throws, like the file API, when the file is gone.
+*/
+async function readImageBytes(uri: string): Promise<Uint8Array> {
+  if (Platform.OS === "web") {
+    return new Uint8Array(await (await fetch(uri)).arrayBuffer());
+  }
+  return new FsFile(uri).bytes();
+}
 
 /*
 * Def: ImageAsset
@@ -81,12 +95,67 @@ export function listingImagePath(
 
 /*
 * Def: avatarPath
-* Desc: Builds the object path for a user's avatar. One object per user,
-* overwritten on change -- a stable path means the column rarely needs updating.
-* Return: <userId>/avatar.jpg.
+* Desc: Builds the object path for a new avatar. A fresh name per upload, not
+* one overwritten file: the public URL would otherwise stay the same, and
+* expo-image (and the CDN) would keep showing the old photo. The uuid is the
+* first segment because the storage policy requires it.
+* Return: <userId>/avatar-<version>.jpg.
 */
-export function avatarPath(userId: string): string {
-  return `${userId}/avatar.jpg`;
+export function avatarPath(userId: string, version: number): string {
+  return `${userId}/avatar-${version}.jpg`;
+}
+
+/*
+* Def: uploadAvatar
+* Desc: Uploads a normalised photo as the user's next avatar. It does not
+* touch the profile -- the caller saves the returned path with the rest of
+* the edit, then calls removeAvatar on the old one, so a failed save never
+* leaves the profile pointing at nothing.
+* Return: the new object path.
+*/
+export async function uploadAvatar(
+  db: Db,
+  userId: string,
+  asset: ImageAsset,
+): Promise<AsyncResult<string>> {
+  const path = avatarPath(userId, Date.now());
+
+  let bytes: Uint8Array;
+  try {
+    bytes = await readImageBytes(asset.uri);
+  } catch (cause) {
+    // Same as uploadListingImage: the file API throws, and a picked asset can
+    // be gone by now.
+    console.warn(`Could not read ${asset.uri}:`, cause);
+    return fail("We couldn't read that photo. Try picking it again.");
+  }
+
+  const { error } = await db.storage.from(BUCKETS.avatars).upload(path, bytes, {
+    // normalizeToJpeg re-encoded it, and the bucket accepts only JPEG.
+    contentType: "image/jpeg",
+    upsert: false,
+  });
+
+  if (error) {
+    console.warn(`Avatar upload failed for ${path}:`, error);
+    return fail("Your photo didn't upload. Check your connection and try again.");
+  }
+
+  return ok(path);
+}
+
+/*
+* Def: removeAvatar
+* Desc: Deletes a replaced avatar, best effort. Only paths inside the user's
+* own folder are attempted -- the seed's legacy "avatars/..." paths and
+* anything else would just be refused by the policy.
+* Return: nothing; a leftover file costs storage, not correctness.
+*/
+export async function removeAvatar(db: Db, userId: string, path: string | null): Promise<void> {
+  if (path === null || !path.startsWith(`${userId}/`)) return;
+
+  const { error } = await db.storage.from(BUCKETS.avatars).remove([path]);
+  if (error) console.warn(`Could not remove old avatar ${path}:`, error);
 }
 
 /*
@@ -109,7 +178,7 @@ export async function uploadListingImage(
 
   let bytes: Uint8Array;
   try {
-    bytes = await new FsFile(asset.uri).bytes();
+    bytes = await readImageBytes(asset.uri);
   } catch (cause) {
     // Unlike supabase-js, the file API throws. A picked asset can be gone by
     // now: iOS purges the cropped-image cache, and an iCloud original may never

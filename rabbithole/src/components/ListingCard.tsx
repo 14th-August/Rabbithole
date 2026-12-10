@@ -143,7 +143,8 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: SURFACE_CARD,
     borderRadius: 14,
-    borderWidth: 1,
+    // A hairline: one physical pixel, the thinnest outline the screen draws.
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: BRAND_SELECTED,
     // Clips the photo to the radius.
     overflow: "hidden",

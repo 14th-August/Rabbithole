@@ -243,6 +243,7 @@ export default function Discover() {
         sellerAvatarUrl={publicUrl(supabase, BUCKETS.avatars, overlay.detail?.data?.seller.avatar_path ?? null)}
         viewerId={viewerId}
         onDismiss={overlay.dismiss}
+        onSeeSeller={overlay.handleSeeSeller}
         onMessageSeller={overlay.handleMessageSeller}
         isSendingMessage={overlay.isSendingMessage}
         messageError={overlay.messageError}

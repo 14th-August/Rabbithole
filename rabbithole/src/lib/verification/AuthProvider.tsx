@@ -41,6 +41,9 @@ interface SessionState {
    * address" are different claims.
    */
   isVerified: boolean;
+
+  /** Re-reads the profile -- after an edit, so every screen shows it at once. */
+  refreshProfile: () => void;
 }
 
 /** A profile read, tagged with the user it was read for. */
@@ -76,6 +79,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loaded, setLoaded] = useState<LoadedProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [profileReloadKey, setProfileReloadKey] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -135,13 +139,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         return;
       }
 
+      // A deleted account's sign-in is banned server-side, but a session
+      // issued before that can outlive it on this device. End it here.
+      if (data !== null && data.status === "deleted") {
+        void supabase.auth.signOut({ scope: "local" });
+        return;
+      }
+
       setLoaded({ userId, profile: data });
     });
 
     return () => {
       active = false;
     };
-  }, [userId]);
+  }, [userId, profileReloadKey]);
 
   // Derived, not stored: tagging the read with its user means sign-out and
   // user-switch clear the profile on render, instead of an effect writing
@@ -153,6 +164,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     profile,
     isLoading,
     isVerified: session?.user.email_confirmed_at != null,
+    refreshProfile: () => setProfileReloadKey((key) => key + 1),
   };
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

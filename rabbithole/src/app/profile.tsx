@@ -1,224 +1,156 @@
 /*
- * Date: 2026-10-30
- * Profile -- the /profile screen: who you are, and the way out.
- * Not a tab; the root layout declares it beside (tabs), since the control that
- * opens it floats over the bar.
+ * Date: 2026-12-10
+ * Profile -- /profile: your own profile, as others see it, with edit and settings.
+ * Opened from the profile glyph on every tab and pushed screen.
 */
 
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { signOut, useSession } from "@/lib/verification";
-import { supabase } from "@/lib/supabase";
-import { useAsync } from "@/lib/hooks";
+import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 
-/** One labelled profile value. */
-interface RowProps {
-  label: string;
-  /** Already formatted. `null` renders the em-dash placeholder instead. */
-  value: string | null;
-}
+import { Button } from "@/components/Button";
+import { FieldError } from "@/components/FieldError";
+import { ListingDetailSheet } from "@/components/ListingDetailSheet";
+import { ProfileSettingsSheet } from "@/components/ProfileSettingsSheet";
+import { ProfileSkeleton, ProfileView } from "@/components/ProfileView";
+import { ScreenHeader } from "@/components/ScreenHeader";
+import { useListingDetailOverlay, useProfilePage } from "@/lib/hooks";
+import { BUCKETS, publicUrl } from "@/lib/queries/storage";
+import { supabase } from "@/lib/supabase";
+import { presenceOf } from "@/lib/utils";
+import { useSession } from "@/lib/verification";
+
+/** Brand, selected -- the back arrow's blue. The edit and settings icons. */
+const BRAND_SELECTED = "#023b8b";
+
+/** Matches ScreenHeader's back button. */
+const ICON_HIT_SLOP = { top: 8, bottom: 8, left: 8, right: 8 };
+
+/** The grid gutter Discover uses, so a card here is the same width as there. */
+const GRID_INSET = 64;
 
 /*
-* Def: Row
-* Desc: One label-and-value line in the card. Local to this screen -- two styled
-* Text elements used in one place. It moves to src/components the second another
-* screen needs it, and not before.
-* Return: the row, with an em-dash when the value is null. A missing field is a
-* fact about the account, not a loading state.
+* Def: Profile
+* Desc: Your own profile in the same layout everyone else sees (ProfileView),
+* plus a pencil to Edit Profile and a gear for settings. Your listings open
+* the same detail sheet as Discover.
+* Return: the screen.
 */
-function Row({ label, value }: RowProps) {
+export default function Profile() {
+  const router = useRouter();
+  const { width } = useWindowDimensions();
+  const { session } = useSession();
+  const viewerId = session?.user.id ?? null;
+
+  const page = useProfilePage(supabase, viewerId, true);
+  const overlay = useListingDetailOverlay(viewerId);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+
+  const cardWidth = (width - GRID_INSET) / 2;
+
   return (
-    <View style={styles.row}>
-      <Text style={styles.rowLabel}>{label}</Text>
-      <Text style={styles.rowValue}>{value ?? "—"}</Text>
+    <View style={styles.screen}>
+      <ScreenHeader
+        title="Profile"
+        // Opened by a link or a web refresh there is nothing to go back to.
+        onBack={() => (router.canGoBack() ? router.back() : router.replace("/"))}
+        right={
+          <>
+            <Pressable
+              onPress={() => router.push("/edit-profile")}
+              accessibilityRole="button"
+              accessibilityLabel="Edit profile"
+              hitSlop={ICON_HIT_SLOP}
+              style={styles.iconButton}
+            >
+              <Ionicons name="create-outline" size={24} color={styles.icon.color} />
+            </Pressable>
+            <Pressable
+              onPress={() => setIsSettingsOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Settings"
+              hitSlop={ICON_HIT_SLOP}
+              style={styles.iconButton}
+            >
+              <Ionicons name="settings-outline" size={24} color={styles.icon.color} />
+            </Pressable>
+          </>
+        }
+      />
+
+      {page.isLoading ? <ProfileSkeleton /> : null}
+
+      {!page.isLoading && page.error !== null ? (
+        <View style={styles.state}>
+          <FieldError message="We couldn't load your profile." />
+          <Button label="Try again" onPress={page.retry} />
+        </View>
+      ) : null}
+
+      {page.profile !== null ? (
+        <ProfileView
+          profile={page.profile}
+          avatarUrl={publicUrl(supabase, BUCKETS.avatars, page.profile.avatar_path)}
+          presence={presenceOf(page.profile.last_active_at, new Date())}
+          availableCount={page.availableCount}
+          listings={page.listings}
+          cardWidth={cardWidth}
+          imageUrlFor={(listing) =>
+            publicUrl(supabase, BUCKETS.listingImages, listing.primary_image?.storage_path ?? null)
+          }
+          onSelectListing={overlay.selectListing}
+          isSelf
+        />
+      ) : null}
+
+      <ListingDetailSheet
+        key={overlay.sheetResetKey}
+        listingId={overlay.selectedListingId}
+        detail={overlay.detail?.data ?? null}
+        isLoading={overlay.selectedListingId !== null && overlay.detail === null}
+        error={overlay.detail?.error ?? null}
+        imageUrls={(overlay.detail?.data?.images ?? [])
+          .map((image) => publicUrl(supabase, BUCKETS.listingImages, image.storage_path))
+          .filter((url): url is string => url !== null)}
+        sellerAvatarUrl={publicUrl(
+          supabase,
+          BUCKETS.avatars,
+          overlay.detail?.data?.seller.avatar_path ?? null,
+        )}
+        viewerId={viewerId}
+        onDismiss={overlay.dismiss}
+        onSeeSeller={overlay.handleSeeSeller}
+      />
+
+      <ProfileSettingsSheet
+        visible={isSettingsOpen}
+        onClose={() => setIsSettingsOpen(false)}
+        onChangePassword={() => router.push("/change-password")}
+      />
     </View>
   );
 }
 
-/*
-* Def: Home
-* Desc: Reads useSession() rather than querying -- SessionProvider already holds
-* the profile row, so a second read would be the same data a frame later.
-* Signing out is signOut in verification/auth.ts.
-* Return: the profile screen.
-*/
-export default function Home() {
-  const { session, profile, isVerified } = useSession();
-
-  const submit = useAsync(() => signOut(supabase));
-  const [hasConfirmed, setHasConfirmed] = useState(false);
-
-  /*
-  * Def: handlePress
-  * Desc: Signs out, in two taps. One is too easy to hit by accident on a screen
-  * whose only other content is read-only, and there is no undo.
-  * Return: nothing; the first tap arms, the second runs.
-  */
-  async function handlePress() {
-    if (!hasConfirmed) {
-      setHasConfirmed(true);
-      return;
-    }
-
-    // No navigation afterwards, deliberately. Clearing the session fires
-    // `onAuthStateChange`, which flips the root layout's guard and swaps route
-    // groups; routing by hand here would race that swap.
-    await submit.run();
-  }
-
-  /* `profile` is MyProfile | null -- null for a moment after launch while the
-     row loads, and for the window between signup and confirmation. The email
-     lives on the auth user, not the profile row, so it always exists and is the
-     honest fallback rather than a spinner over the whole screen.
-     Showing it is safe only because this is the user's OWN screen; there is no
-     email column on `profiles` at all, so it cannot reach anyone else's. */
-  const name = profile?.username ?? session?.user.email ?? "Signed in";
-
-  // `rating_avg` is null until the first review, which is NOT a rating of zero.
-  const rating =
-    profile === null || profile.rating_avg === null
-      ? "New seller"
-      : `${profile.rating_avg.toFixed(1)} (${profile.rating_count})`;
-
-  return (
-    <ScrollView contentContainerStyle={styles.screen}>
-      <Text style={styles.name}>{name}</Text>
-      <Text style={styles.email}>{session?.user.email}</Text>
-
-      <View style={styles.card}>
-        <Row label="Username" value={profile?.username ?? null} />
-        <Row label="Campus" value={profile?.campus ?? null} />
-        <Row label="Rating" value={rating} />
-        <Row label="Completed sales" value={profile ? String(profile.completed_sales) : null} />
-        <Row label="Email confirmed" value={isVerified ? "Yes" : "No"} />
-        <Row
-          label="VIU verified"
-          value={profile?.viu_verified_at ? formatDate(profile.viu_verified_at) : null}
-        />
-        <Row label="Joined" value={profile ? formatDate(profile.created_at) : null} />
-      </View>
-
-      {submit.error !== null ? (
-        <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>
-          {submit.error}
-        </Text>
-      ) : null}
-
-      <Pressable
-        onPress={handlePress}
-        disabled={submit.isPending}
-        accessibilityRole="button"
-        accessibilityLabel={hasConfirmed ? "Confirm sign out" : "Sign out"}
-        accessibilityState={{ disabled: submit.isPending, busy: submit.isPending }}
-        style={styles.signOut}
-      >
-        <Text style={styles.signOutLabel}>
-          {submit.isPending ? "Signing out…" : hasConfirmed ? "Tap again to confirm" : "Sign out"}
-        </Text>
-      </Pressable>
-    </ScrollView>
-  );
-}
-
-/*
-* Def: formatDate
-* Desc: Renders an ISO 8601 timestamp as a short date. Timestamps are stored and
-* passed as strings, never Date, so parsing happens here at render. Still local
-* because lib/utils/format.ts has only the RELATIVE form, which is wrong for a
-* join date -- "Joined 300d" is worse than "Joined Oct 18, 2026".
-* Return: something like "Oct 18, 2026".
-*/
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-CA", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
-}
-
 const styles = StyleSheet.create({
   screen: {
-    flexGrow: 1,
+    flex: 1,
+    // Transparent: the navigator theme paints the page white.
+  },
+  iconButton: {
+    width: 44,
+    height: 44,
+    alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 32,
   },
-  name: {
-    textAlign: "center",
-    fontSize: 24,
-    lineHeight: 30,
-    // The VIU logo's serif. Each weight is its own family, so no fontWeight.
-    fontFamily: "BodoniModa_700Bold",
-    letterSpacing: -0.3,
-    // Primary text.
-    color: "#12161D",
+  icon: {
+    // Read by the `Ionicons` `color` prop, not applied as a style.
+    color: BRAND_SELECTED,
   },
-  email: {
-    textAlign: "center",
-    fontSize: 14,
-    lineHeight: 19,
-    fontFamily: "Figtree_400Regular",
-    // Secondary text, a step down from the name above it.
-    color: "#4C5566",
-    marginTop: 4,
-  },
-  card: {
-    marginTop: 32,
-    paddingHorizontal: 16,
-    paddingVertical: 4,
-    // A white card on the app's grey page background.
-    backgroundColor: "#FFFFFF",
-    borderRadius: 14,
-    borderWidth: 1,
-    // Hairline. Just enough to separate the card from the page behind it.
-    borderColor: "#E2E6ED",
-  },
-  row: {
-    flexDirection: "row",
-    justifyContent: "space-between",
+  state: {
     alignItems: "center",
     gap: 16,
-    paddingVertical: 12,
-  },
-  rowLabel: {
-    fontSize: 14,
-    lineHeight: 19,
-    fontFamily: "Figtree_400Regular",
-    // Tertiary text - the label is the quieter half of the row.
-    color: "#6B7688",
-  },
-  rowValue: {
-    // Takes the slack so a long value wraps instead of pushing the label out.
-    flex: 1,
-    textAlign: "right",
-    fontSize: 14,
-    lineHeight: 19,
-    fontFamily: "Figtree_400Regular",
-    // Primary text - the value is what the row is for.
-    color: "#12161D",
-  },
-  error: {
-    textAlign: "center",
-    fontSize: 13,
-    lineHeight: 18,
-    fontFamily: "Figtree_400Regular",
-    // Error red, matching the inline field errors elsewhere in the app.
-    color: "#DC2626",
-    marginTop: 16,
-  },
-  signOut: {
-    alignItems: "center",
-    justifyContent: "center",
-    // An accessibility floor, not a style preference.
-    minHeight: 44,
-    marginTop: 24,
-  },
-  signOutLabel: {
-    fontSize: 15,
-    lineHeight: 20,
-    fontFamily: "Figtree_500Medium",
-    // Error red. Signing out is destructive and has no undo, which is why this
-    // is not the brand blue every other action wears.
-    color: "#DC2626",
+    paddingHorizontal: 24,
+    paddingTop: 32,
   },
 });

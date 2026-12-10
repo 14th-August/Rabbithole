@@ -30,6 +30,7 @@ import { FieldError } from "@/components/FieldError";
 import { ListingDetailSheet } from "@/components/ListingDetailSheet";
 import { MediaViewer, type ViewerMedia } from "@/components/MediaViewer";
 import { MessageActionSheet } from "@/components/MessageActionSheet";
+import { RatingCard, RatingSheet } from "@/components/RatingSheet";
 import {
   useListingDetail,
   useSignedMediaUrls,
@@ -37,6 +38,7 @@ import {
   type AsyncResult,
   type LocalMedia,
 } from "@/lib/hooks";
+import { confirmAction } from "@/lib/confirm";
 import { pickMessageMedia } from "@/lib/media";
 import {
   confirmItemHandoff,
@@ -47,6 +49,7 @@ import {
   unmuteConversation,
 } from "@/lib/queries/conversations";
 import { markConversationRead } from "@/lib/queries/messages";
+import { getMySaleRating, submitSaleRating } from "@/lib/queries/reviews";
 import { BUCKETS, publicUrl } from "@/lib/queries/storage";
 import { supabase } from "@/lib/supabase";
 import { useSession } from "@/lib/verification";
@@ -81,10 +84,6 @@ const HAIRLINE = "#E2E6ED";
 
 /** Header button tap area, matching (auth)/_layout.tsx's own dismiss button. */
 const TAP_AREA = { top: 8, bottom: 8, left: 8, right: 8 };
-
-/** The header's height below the safe-area inset: 8 top padding, the 44pt
- *  buttons, 12 bottom padding. Where the dropdown card hangs from. */
-const HEADER_HEIGHT = 8 + 44 + 12;
 
 /*
 * Def: Conversation
@@ -250,6 +249,12 @@ function Thread({ conversation }: { conversation: ConversationSummary }) {
 
   const [viewerMedia, setViewerMedia] = useState<ViewerMedia | null>(null);
   const [isPicking, setIsPicking] = useState(false);
+
+  // The viewer's stars for this sale: undefined until known, null while unrated.
+  const [myRating, setMyRating] = useState<number | null | undefined>(undefined);
+  const [isRatingOpen, setIsRatingOpen] = useState(false);
+  // The popup opens on its own once per visit; after that, the card reopens it.
+  const hasPromptedRating = useRef(false);
 
   // The handoff fields, seeded from the row and stamped locally on confirm --
   // the row itself isn't refetched (conversations isn't on Realtime).
@@ -421,6 +426,39 @@ function Thread({ conversation }: { conversation: ConversationSummary }) {
   const stage = handoffStage({ ...handoff, closed_at: conversation.closed_at }, isSeller);
   // The banner and the menu item both offer "yes" only while it's the viewer's turn.
   const canConfirm = stage === "ask" || stage === "theyConfirmed";
+  const isSaleDone = stage === "done";
+
+  // Once the sale is done -- on open, or the moment this viewer completes it --
+  // look up whether they've rated, and prompt the first time they haven't.
+  useEffect(() => {
+    if (!isSaleDone || viewerId === null) return;
+
+    let active = true;
+    getMySaleRating(supabase, id, viewerId).then((result) => {
+      if (!active || result.error !== null) return;
+      setMyRating(result.data);
+      if (result.data === null && !hasPromptedRating.current) {
+        hasPromptedRating.current = true;
+        setIsRatingOpen(true);
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [isSaleDone, id, viewerId]);
+
+  /*
+  * Def: handleSubmitRating
+  * Desc: Sends the sheet's stars; on success the card turns into the rating.
+  * Return: a failure sentence for the sheet, or null.
+  */
+  async function handleSubmitRating(rating: number): Promise<string | null> {
+    const result = await submitSaleRating(supabase, id, rating);
+    if (result.error !== null) return result.error;
+    setMyRating(rating);
+    return null;
+  }
 
   /*
   * Def: handleSeeDetails
@@ -476,14 +514,12 @@ function Thread({ conversation }: { conversation: ConversationSummary }) {
     setIsMenuOpen(false);
     const other = conversation.other_party.username;
 
-    Alert.alert(
-      isSeller ? "Mark this item sold?" : "Mark this item received?",
-      `The listing is marked sold once ${other} confirms too. Until then you can undo this from the ⋮ menu.`,
-      [
-        { text: "Cancel", style: "cancel" },
-        { text: "Confirm", onPress: () => void submitHandoff() },
-      ],
-    );
+    confirmAction({
+      title: isSeller ? "Mark this item sold?" : "Mark this item received?",
+      message: `The listing is marked sold once ${other} confirms too. Until then you can undo this from the ⋮ menu.`,
+      confirmLabel: "Confirm",
+      onConfirm: () => void submitHandoff(),
+    });
   }
 
   /*
@@ -495,31 +531,26 @@ function Thread({ conversation }: { conversation: ConversationSummary }) {
   function handleUndoHandoff() {
     setIsMenuOpen(false);
 
-    Alert.alert(
-      isSeller ? "Undo marking this sold?" : "Undo marking this received?",
-      `${conversation.other_party.username} will no longer see that you confirmed.`,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Undo",
-          style: "destructive",
-          onPress: async () => {
-            const result = await undoItemHandoff(supabase, id);
-            if (result.error !== null) {
-              Alert.alert("Couldn't undo", result.error);
-              return;
-            }
-            setHandoff((previous) =>
-              isSeller
-                ? { ...previous, seller_sold_at: null }
-                : { ...previous, buyer_received_at: null },
-            );
-            // The question comes back, so let the pills show again.
-            setIsBannerHidden(false);
-          },
-        },
-      ],
-    );
+    confirmAction({
+      title: isSeller ? "Undo marking this sold?" : "Undo marking this received?",
+      message: `${conversation.other_party.username} will no longer see that you confirmed.`,
+      confirmLabel: "Undo",
+      destructive: true,
+      onConfirm: async () => {
+        const result = await undoItemHandoff(supabase, id);
+        if (result.error !== null) {
+          Alert.alert("Couldn't undo", result.error);
+          return;
+        }
+        setHandoff((previous) =>
+          isSeller
+            ? { ...previous, seller_sold_at: null }
+            : { ...previous, buyer_received_at: null },
+        );
+        // The question comes back, so let the pills show again.
+        setIsBannerHidden(false);
+      },
+    });
   }
 
   /*
@@ -644,6 +675,14 @@ function Thread({ conversation }: { conversation: ConversationSummary }) {
         />
       ) : null}
 
+      {isSaleDone && myRating !== undefined ? (
+        <RatingCard
+          otherUsername={conversation.other_party.username}
+          rating={myRating}
+          onPress={() => setIsRatingOpen(true)}
+        />
+      ) : null}
+
       <Composer
         // Remounts into and out of edit mode, so the text starts from the
         // message being edited rather than whatever was half-typed.
@@ -661,7 +700,6 @@ function Thread({ conversation }: { conversation: ConversationSummary }) {
 
       <ConversationMenu
         visible={isMenuOpen}
-        top={insets.top + HEADER_HEIGHT}
         otherUsername={conversation.other_party.username}
         isMuted={isMuted}
         isSeller={isSeller}
@@ -690,6 +728,21 @@ function Thread({ conversation }: { conversation: ConversationSummary }) {
         sellerAvatarUrl={publicUrl(supabase, BUCKETS.avatars, detail?.data?.seller.avatar_path ?? null)}
         viewerId={viewerId}
         onDismiss={() => setDetailListingId(null)}
+        onSeeSeller={() => {
+          // Close the card first: its Modal paints above pushed screens.
+          const sellerId = detail?.data?.seller.id;
+          setDetailListingId(null);
+          if (sellerId === undefined) return;
+          if (sellerId === viewerId) router.push("/profile");
+          else router.push({ pathname: "/user/[id]", params: { id: sellerId } });
+        }}
+      />
+
+      <RatingSheet
+        visible={isRatingOpen}
+        otherUsername={conversation.other_party.username}
+        onSubmit={handleSubmitRating}
+        onDismiss={() => setIsRatingOpen(false)}
       />
 
       <MediaViewer media={viewerMedia} onDismiss={() => setViewerMedia(null)} />

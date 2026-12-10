@@ -1,7 +1,7 @@
 /*
  * Date: 2026-11-16
  * useListingDetailOverlay: everything a screen needs to drive ListingDetailSheet.
- * Used by Discover and Saved.
+ * Used by Discover, Saved, Uploads and the two profile screens.
 */
 
 import { useIsFocused, useRouter } from "expo-router";
@@ -31,6 +31,8 @@ export interface ListingDetailOverlayState {
   dismiss: () => void;
 
   handleMessageSeller: () => void;
+  /** Closes the sheet and opens the seller's profile -- yours, if it's yours. */
+  handleSeeSeller: () => void;
   isSendingMessage: boolean;
   messageError: string | null;
 }
@@ -97,6 +99,22 @@ export function useListingDetailOverlay(viewerId: string | null): ListingDetailO
     });
   }
 
+  /*
+  * Def: handleSeeSeller
+  * Desc: Same order as handleMessageSeller: close the sheet first, since its
+  * Modal paints above every pushed screen, then push. Your own listing goes
+  * to /profile rather than a stranger's view of yourself.
+  * Return: nothing.
+  */
+  function handleSeeSeller() {
+    const sellerId = detail?.data?.seller.id;
+    if (sellerId === undefined) return;
+
+    setSelectedListingId(null);
+    if (sellerId === viewerId) router.push("/profile");
+    else router.push({ pathname: "/user/[id]", params: { id: sellerId } });
+  }
+
   return {
     selectedListingId,
     detail,
@@ -104,6 +122,7 @@ export function useListingDetailOverlay(viewerId: string | null): ListingDetailO
     selectListing: setSelectedListingId,
     dismiss: () => setSelectedListingId(null),
     handleMessageSeller,
+    handleSeeSeller,
     isSendingMessage: messageSeller.isPending,
     messageError: messageSeller.error,
   };

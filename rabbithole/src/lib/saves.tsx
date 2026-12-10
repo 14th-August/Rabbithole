@@ -1,7 +1,7 @@
 /*
  * Date: 2026-11-03
  * SavesProvider: one save-state instance shared by every grid that shows a heart.
- * Mounted in src/app/(tabs)/_layout.tsx; read through useSaves().
+ * Mounted in src/app/_layout.tsx; read through useSaves().
 */
 
 import { createContext, useContext, type ReactNode } from "react";

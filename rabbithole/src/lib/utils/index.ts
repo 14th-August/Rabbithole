@@ -26,6 +26,8 @@ export { handoffStage, type HandoffFacts, type HandoffStage } from "./handoff";
 
 export { groupMessages, type MessageGroup } from "./messageGrouping";
 
+export { presenceOf, type Presence } from "./presence";
+
 export { MAX_SEARCH_TOKENS, searchTokens } from "./search";
 
 export {

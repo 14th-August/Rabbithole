@@ -25,16 +25,19 @@ import {
 const MESSAGE_COLUMNS =
   "id, conversation_id, sender_id, recipient_id, body, created_at, read_at, media_path, media_kind, media_width, media_height, media_duration_ms, edited_at, deleted_at";
 
-/** A safety cap, not real pagination -- no seeded thread is anywhere close.
- *  `messages_thread_idx (conversation_id, created_at)` is the index a future
- *  keyset page would use once one is needed. */
+/** How many of a thread's most recent messages open with it. Not real
+ *  pagination yet -- older ones are not reachable -- but the newest always
+ *  show. `messages_thread_idx (conversation_id, created_at)` serves the
+ *  backward scan, and is what a keyset "load older" page would use. */
 export const MESSAGES_PAGE_SIZE = 50;
 
 /*
 * Def: getMessages
-* Desc: A thread's messages, oldest first -- the order a chat renders in.
-* RLS already restricts this to conversations the caller is a party to; no
-* extra filter is needed here beyond the id.
+* Desc: A thread's newest MESSAGES_PAGE_SIZE messages, returned oldest first --
+* the order a chat renders in. Fetched newest-first and reversed: ascending
+* plus a limit returned the OLDEST 50, so a long thread opened without its
+* latest messages and realtime appended after a gap. RLS restricts this to
+* conversations the caller is a party to.
 * Return: the messages, or `[]` with no error for the seeded empty thread.
 */
 export async function getMessages(
@@ -45,11 +48,13 @@ export async function getMessages(
     .from("messages")
     .select(MESSAGE_COLUMNS)
     .eq("conversation_id", conversationId)
-    .order("created_at", { ascending: true })
+    .order("created_at", { ascending: false })
+    // Same-millisecond sends need a stable order across the reverse.
+    .order("id", { ascending: false })
     .limit(MESSAGES_PAGE_SIZE);
 
   if (error) return fail(toMessage(error));
-  return ok((data ?? []) as Message[]);
+  return ok(((data ?? []) as Message[]).reverse());
 }
 
 /*
