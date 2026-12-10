@@ -28,6 +28,10 @@ export function isCampusEmail(value: string): boolean {
   return CAMPUS_EMAIL.test(value.trim());
 }
 
+/** Mirrors `minimum_password_length` in supabase/config.toml and on the
+ *  hosted project. Raise all three together. */
+export const PASSWORD_MIN = 6;
+
 /** Mirrors the CHECK on `profiles.username` and `is_username_available()`,
  *  so a malformed name costs a keystroke instead of a round trip. */
 const USERNAME = /^[A-Za-z0-9_]{3,30}$/;

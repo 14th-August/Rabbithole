@@ -65,6 +65,10 @@ export interface MyProfile extends PublicProfile {
   notify_new_listings: boolean;
   notify_listing_expiry: boolean;
 
+  /** Set by a password reset; until a new password is saved the app shows
+   *  only Choose a new password. Never on PublicProfile -- yours alone. */
+  must_change_password: boolean;
+
   updated_at: string;
 }
 

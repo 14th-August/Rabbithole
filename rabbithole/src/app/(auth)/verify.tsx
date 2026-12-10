@@ -1,8 +1,7 @@
 /*
- * Date: 2026-10-30
- * Verify Page -- enter the 6-digit code from the confirmation email, or resend.
- * Reached from sign-up with the address as a route param. A user here has an
- * account but NO session, which is why this lives on the signed-out side.
+ * Date: 2026-12-10
+ * Verify Page -- enter the 6-digit code from a confirmation or reset email, or resend.
+ * Reached from sign-up and sign-in (purpose "signup") and forgot-password ("recovery").
 */
 
 import { Image } from "expo-image";
@@ -13,7 +12,13 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import logo from "@/assets/images/logo-round.png";
 import { Button } from "@/components/Button";
 import { Field } from "@/components/Field";
-import { RESEND_COOLDOWN_SECONDS, confirmSignUp, resendSignUpCode } from "@/lib/verification";
+import {
+  RESEND_COOLDOWN_SECONDS,
+  confirmPasswordReset,
+  confirmSignUp,
+  requestPasswordReset,
+  resendSignUpCode,
+} from "@/lib/verification";
 import { supabase } from "@/lib/supabase";
 import { useAsync } from "@/lib/hooks";
 
@@ -33,17 +38,23 @@ export default function Verify() {
      here { email?: string }. Marked optional on purpose: typed routes check
      that a ROUTE exists, not that it was given the params it wants, so someone
      opening rabbithole://verify directly lands here with email undefined. */
-  const { email } = useLocalSearchParams<{ email?: string }>();
+  const { email, purpose } = useLocalSearchParams<{ email?: string; purpose?: string }>();
+  // Anything but "recovery" is a sign-up code, the screen's original job.
+  const isReset = purpose === "recovery";
 
   const [code, setCode] = useState("");
 
   // The client is bound here rather than at every call. `confirmSignUp` takes it
   // as its first argument so it can run outside the app — see the note in
   // src/lib/supabase.ts — but a screen only ever has the one client.
+  // A reset code signs the user in flagged, so the root gate opens on Choose a
+  // new password rather than the tabs.
   const submit = useAsync((input: { email: string; token: string }) =>
-    confirmSignUp(supabase, input),
+    isReset ? confirmPasswordReset(supabase, input) : confirmSignUp(supabase, input),
   );
-  const resend = useAsync((input: { email: string }) => resendSignUpCode(supabase, input));
+  const resend = useAsync((input: { email: string }) =>
+    isReset ? requestPasswordReset(supabase, input) : resendSignUpCode(supabase, input),
+  );
 
   // A code was just sent by whatever got the user here, so the cooldown starts
   // full. It is an approximation — the real window began a second or two ago —
@@ -109,12 +120,12 @@ export default function Verify() {
         <Text style={styles.title}>Something&rsquo;s missing</Text>
 
         <Text style={styles.subtitle}>
-          This link didn&rsquo;t carry an email address, so there&rsquo;s no account to confirm.
-          Start again and we&rsquo;ll send you a fresh code.
+          This link didn&rsquo;t carry an email address, so there&rsquo;s no account to{" "}
+          {isReset ? "reset" : "confirm"}. Start again and we&rsquo;ll send you a fresh code.
         </Text>
 
-        <Link href="/sign-up" style={styles.standaloneLink}>
-          Create an account
+        <Link href={isReset ? "/forgot-password" : "/sign-up"} style={styles.standaloneLink}>
+          {isReset ? "Reset your password" : "Create an account"}
         </Link>
       </ScrollView>
     );
@@ -137,7 +148,7 @@ export default function Verify() {
       <Text style={styles.title}>Check your email</Text>
 
       <Text style={styles.subtitle}>
-        We sent a {CODE_LENGTH}-digit code to {email}.
+        We sent a {CODE_LENGTH}-digit {isReset ? "reset " : ""}code to {email}.
       </Text>
 
       {/* Genuinely field-level here: the only thing that can be wrong is the code. */}
@@ -151,7 +162,7 @@ export default function Verify() {
         // most of this flow's perceived quality, for one prop.
         textContentType="oneTimeCode"
         autoComplete="one-time-code"
-        accessibilityLabel="Confirmation code"
+        accessibilityLabel={isReset ? "Reset code" : "Confirmation code"}
         editable={!submit.isPending}
         error={submit.error}
         // Larger than ordinary form input: the code is the subject of the screen,
@@ -208,7 +219,9 @@ export default function Verify() {
         style={[styles.footer, submit.isPending ? styles.footerBusy : null]}
         pointerEvents={submit.isPending ? "none" : "auto"}
       >
-        <Text style={styles.footerText}>Already have an account? </Text>
+        <Text style={styles.footerText}>
+          {isReset ? "Remembered it? " : "Already have an account? "}
+        </Text>
         <Link href="/sign-in" style={styles.footerLink}>
           Sign in
         </Link>

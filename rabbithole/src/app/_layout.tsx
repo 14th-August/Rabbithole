@@ -67,7 +67,7 @@ function RootNavigator() {
      profiles row and can be null even when session is set, because it loads
      separately. Only `isLoading` says whether the stored token has been read
      off disk yet. */
-  const { session, profile, isLoading } = useSession();
+  const { session, profile, isLoading, isProfileLoading, mustChangePassword } = useSession();
 
   // Feeds the presence dot others see on this user's profile.
   usePresenceHeartbeat(supabase, session?.user.id ?? null);
@@ -88,11 +88,16 @@ function RootNavigator() {
 
   // That read is asynchronous, so rendering the navigator first would show the
   // sign-in screen for a frame and then yank a signed-in user out of it.
-  if (isLoading || (!fontsLoaded && fontError === null)) {
+  // Also held while a fresh sign-in's profile loads: the reset gate reads it,
+  // and opening the tabs first would flash them at someone mid-reset.
+  if (isLoading || isProfileLoading || (!fontsLoaded && fontError === null)) {
     return <BootScreen />;
   }
 
   const isSignedIn = session !== null;
+  // A password reset admits one route until the new password is saved.
+  const isInApp = isSignedIn && !mustChangePassword;
+  const home = mustChangePassword ? "/change-password" : "/";
 
   return (
     <ThemeProvider value={NAVIGATION_THEME}>
@@ -110,15 +115,22 @@ function RootNavigator() {
               contentStyle: styles.content,
             }}
           >
-            <Stack.Protected guard={!isSignedIn} redirectTo="/">
+            <Stack.Protected guard={!isSignedIn} redirectTo={home}>
               <Stack.Screen name="(auth)" />
             </Stack.Protected>
 
             <Stack.Protected guard={isSignedIn} redirectTo="/sign-in">
+              <Stack.Screen
+                name="change-password"
+                // Mid-reset this is the whole app; a swipe back has nowhere to go.
+                options={{ gestureEnabled: !mustChangePassword }}
+              />
+            </Stack.Protected>
+
+            <Stack.Protected guard={isInApp} redirectTo={isSignedIn ? home : "/sign-in"}>
               <Stack.Screen name="(tabs)" />
               <Stack.Screen name="profile" />
               <Stack.Screen name="edit-profile" />
-              <Stack.Screen name="change-password" />
               <Stack.Screen name="conversation/[id]" />
               <Stack.Screen name="notifications" />
               <Stack.Screen name="user/[id]" />
@@ -128,7 +140,7 @@ function RootNavigator() {
         </OverlayProvider>
       </SavesProvider>
 
-      {isSignedIn ? (
+      {isInApp && session !== null ? (
         <WelcomeOverlay userId={session.user.id} name={profile?.username ?? "there"} />
       ) : null}
     </ThemeProvider>

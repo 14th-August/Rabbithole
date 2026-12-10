@@ -1,15 +1,18 @@
 /*
  * Date: 2026-10-28
  * Creating, confirming, and ending a session: signUp, signIn, confirmSignUp,
- * resendSignUpCode, signOut, isUsernameAvailable, changePassword and deleteAccount.
- * Used by the three auth screens and the profile screens.
+ * resendSignUpCode, signOut, isUsernameAvailable, changePassword, deleteAccount,
+ * and the reset trio requestPasswordReset, confirmPasswordReset, setNewPassword.
+ * Used by the auth screens and the profile screens.
 */
 
 import type { AuthError, Session } from "@supabase/supabase-js";
 import type { Db } from "@/lib/supabase";
 import type { AsyncResult } from "@/lib/hooks";
 import { fail, ok, toMessage } from "../queries/errors";
+import { setResetPending } from "./resetPending";
 import { clearSignInStamp, markSignedIn } from "./sessionAge";
+import { isCampusEmail, isValidEmail } from "./validation";
 import { markWelcomePending } from "./welcome";
 
 /** Mirrors the hosted project's `max_frequency` of one minute. Lives here, not
@@ -22,11 +25,16 @@ export type SignInOutcome =
   | { kind: "signed-in"; session: Session }
   | { kind: "needs-verification"; email: string };
 
+/** changePassword's refusal when the current password is wrong. Exported so
+ *  the screen can put it under that field without copying the sentence. */
+export const WRONG_CURRENT_PASSWORD = "Your current password isn't right.";
+
 /** GoTrue codes we can say something specific about. Unlisted ones fall through. */
 const MESSAGES: Record<string, string> = {
   invalid_credentials: "That email or password doesn't match.",
   email_not_confirmed: "Confirm your email address before signing in.",
-  otp_expired: "That code has expired. Request a new one.",
+  // GoTrue sends this for a mistyped code as well as an old one.
+  otp_expired: "That code is wrong or has expired. Check it, or send a new one.",
   over_email_send_rate_limit: "Too many emails just went out. Wait a minute and try again.",
   over_request_rate_limit: "Too many attempts. Give it a moment and try again.",
   weak_password: "That password is too short. Pick a longer one.",
@@ -43,6 +51,11 @@ const MESSAGES: Record<string, string> = {
 * Return: reviewed copy where there is some, a generic line otherwise.
 */
 function toAuthMessage(error: AuthError): string {
+  // Reviewed copy first: a wrong code is a 403 too (otp_expired), and its raw
+  // "Token has expired or is invalid" is not a sentence for a student.
+  const known = error.code ? MESSAGES[error.code] : undefined;
+  if (known !== undefined) return known;
+
   // A 403 is the VIU gate, whose message was written and reviewed as user copy —
   // the only explanation a student gets for why their Gmail was refused.
   if (error.status === 403 && error.message) return error.message;
@@ -55,9 +68,6 @@ function toAuthMessage(error: AuthError): string {
   if (error.name === "AuthRetryableFetchError" || error.status === 0) {
     return "Can't reach the server. Check your connection, then try again.";
   }
-
-  const known = error.code ? MESSAGES[error.code] : undefined;
-  if (known !== undefined) return known;
 
   // An unmapped code means nobody has thought about this failure yet.
   console.warn(`Unmapped auth error ${error.code ?? error.status}: ${error.message}`);
@@ -197,19 +207,18 @@ export async function confirmSignUp(
 * "signup" here -- resend() takes a narrower union than verifyOtp() and has no
 * "email" member. Distinct from signInWithOtp, which would start a new
 * passwordless sign-in instead.
-* Return: ok(null). Callers must respect RESEND_COOLDOWN_SECONDS.
+* Return: the address it sent to -- not null, which useAsync's run() also
+* returns for a failure. Callers must respect RESEND_COOLDOWN_SECONDS.
 */
 export async function resendSignUpCode(
   db: Db,
   input: { email: string },
-): Promise<AsyncResult<null>> {
-  const { error } = await db.auth.resend({
-    type: "signup",
-    email: input.email.trim().toLowerCase(),
-  });
+): Promise<AsyncResult<{ email: string }>> {
+  const email = input.email.trim().toLowerCase();
+  const { error } = await db.auth.resend({ type: "signup", email });
 
   if (error) return fail(toAuthMessage(error));
-  return ok(null);
+  return ok({ email });
 }
 
 /*
@@ -228,6 +237,7 @@ export async function signOut(db: Db): Promise<AsyncResult<null>> {
   // Drop the stamp with the session, so the next sign-in starts a fresh clock
   // rather than inheriting the previous user's.
   clearSignInStamp();
+  setResetPending(false);
 
   return ok(null);
 }
@@ -251,7 +261,7 @@ export async function changePassword(
   if (check.error) {
     return fail(
       check.error.code === "invalid_credentials"
-        ? "Your current password isn't right."
+        ? WRONG_CURRENT_PASSWORD
         : toAuthMessage(check.error),
     );
   }
@@ -259,6 +269,92 @@ export async function changePassword(
   const { error } = await db.auth.updateUser({ password: input.newPassword });
 
   if (error) return fail(toAuthMessage(error));
+  return ok(null);
+}
+
+/*
+* Def: requestPasswordReset
+* Desc: Emails a 6-digit reset code. GoTrue answers 200 for an address with no
+* account too, so "sent" cannot be used to find out who is registered; only
+* the shape and the campus domain are checked here, before a mail slot is spent.
+* Return: the address it sent to (not null, which useAsync's run() also
+* returns for a failure), or a sentence for a bad address or a rate limit.
+*/
+export async function requestPasswordReset(
+  db: Db,
+  input: { email: string },
+): Promise<AsyncResult<{ email: string }>> {
+  const email = input.email.trim().toLowerCase();
+
+  if (!isValidEmail(email)) return fail("Enter your email address.");
+  if (!isCampusEmail(email)) return fail("Use your @my.viu.ca address.");
+
+  const { error } = await db.auth.resetPasswordForEmail(email);
+
+  if (error) return fail(toAuthMessage(error));
+  return ok({ email });
+}
+
+/*
+* Def: confirmPasswordReset
+* Desc: Exchanges a reset code for a session, then has the server flag the
+* account so the app shows only Choose a new password. If the flag cannot be
+* set, the session is dropped: a reset sign-in without the flag would walk
+* straight into the app with the old, forgotten password still in place.
+* Return: the new session.
+*/
+export async function confirmPasswordReset(
+  db: Db,
+  input: { email: string; token: string },
+): Promise<AsyncResult<Session>> {
+  // Raised before the session exists, so the gate is shut when it arrives.
+  setResetPending(true);
+
+  const { data, error } = await db.auth.verifyOtp({
+    email: input.email.trim().toLowerCase(),
+    token: input.token,
+    type: "recovery",
+  });
+
+  if (error) {
+    setResetPending(false);
+    return fail(toAuthMessage(error));
+  }
+  if (data.session === null) {
+    setResetPending(false);
+    return fail("That code was accepted but no session came back. Please try again.");
+  }
+
+  const flagged = await db.rpc("begin_password_reset");
+  if (flagged.error) {
+    await db.auth.signOut({ scope: "local" });
+    setResetPending(false);
+    return fail("We couldn't start your reset. Request a new code and try again.");
+  }
+
+  // A correct code proves ownership exactly as a password does.
+  markSignedIn();
+
+  return ok(data.session);
+}
+
+/*
+* Def: setNewPassword
+* Desc: Sets a password with no current-password check -- only for a session
+* the reset code just proved. The server's trigger clears must_change_password
+* when the password changes; the caller refreshes the profile to see it.
+* Return: ok(null), or a sentence.
+*/
+export async function setNewPassword(
+  db: Db,
+  input: { newPassword: string },
+): Promise<AsyncResult<null>> {
+  const { error } = await db.auth.updateUser({ password: input.newPassword });
+
+  if (error) return fail(toAuthMessage(error));
+
+  // The server flag is already clear; the caller's profile refresh shows it.
+  setResetPending(false);
   return ok(null);
 }
 
