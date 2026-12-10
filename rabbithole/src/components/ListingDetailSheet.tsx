@@ -116,6 +116,16 @@ export function ListingDetailSheet({
   const showMessageSeller = isReady && !isOwnListing && onMessageSeller !== undefined;
   const showOwnerActions = isReady && isOwnListing;
 
+  // Matches renew_listing's own check -- an active listing renews early, an
+  // expired one comes back.
+  const isRenewable = detail?.status === "active" || detail?.status === "expired";
+  // Matches the listing's edit policy -- a sold or already-removed listing has
+  // nothing left to delist.
+  const isRemovable =
+    detail?.status === "draft" || detail?.status === "active" || detail?.status === "reserved";
+  const showRenew = onRenew !== undefined && isRenewable;
+  const showRemove = onRemove !== undefined && isRemovable;
+
   return (
     <Modal
       visible={listingId !== null}
@@ -237,36 +247,37 @@ export function ListingDetailSheet({
           {showOwnerActions ? (
             <View style={styles.footer}>
               {ownerActionError !== null ? <FieldError message={ownerActionError} /> : null}
-              {/* Stacked, full width: three in a row left each label cramped. */}
+              {/* Edit filled and full width, the two lesser actions outlined
+                  and paired beneath it: three in one row left each label
+                  cramped, three stacked took half the sheet. */}
               <View style={styles.ownerActions}>
                 {onEdit !== undefined ? (
                   <Button label="Edit" variant="primary" onPress={onEdit} />
                 ) : null}
 
-                {/* Matches renew_listing's own check -- an active listing
-                    renews early, an expired one comes back. */}
-                {onRenew !== undefined &&
-                (detail.status === "active" || detail.status === "expired") ? (
-                  <Button
-                    label="Renew"
-                    variant="primary"
-                    onPress={onRenew}
-                    isPending={isRenewing}
-                  />
-                ) : null}
+                {showRenew || showRemove ? (
+                  <View style={styles.ownerActionsRow}>
+                    {onRenew !== undefined && isRenewable ? (
+                      <Button
+                        label="Renew"
+                        variant="outline"
+                        onPress={onRenew}
+                        isPending={isRenewing}
+                        style={styles.ownerAction}
+                      />
+                    ) : null}
 
-                {/* Matches the listing's own edit policy -- a sold or
-                    already-removed listing has nothing left to delist. */}
-                {onRemove !== undefined &&
-                (detail.status === "draft" ||
-                  detail.status === "active" ||
-                  detail.status === "reserved") ? (
-                  <Button
-                    label="Remove"
-                    variant="primary"
-                    onPress={onRemove}
-                    isPending={isRemoving}
-                  />
+                    {onRemove !== undefined && isRemovable ? (
+                      <Button
+                        label="Remove"
+                        variant="outline"
+                        destructive
+                        onPress={onRemove}
+                        isPending={isRemoving}
+                        style={styles.ownerAction}
+                      />
+                    ) : null}
+                  </View>
                 ) : null}
               </View>
             </View>
@@ -612,5 +623,13 @@ const styles = StyleSheet.create({
   },
   ownerActions: {
     gap: 8,
+  },
+  ownerActionsRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  ownerAction: {
+    // Halves the row, or fills it when the other action does not apply.
+    flex: 1,
   },
 });

@@ -381,15 +381,14 @@ export async function removeListing(db: Db, listingId: string): Promise<AsyncRes
 }
 
 /** What {@link updateListing} may change -- exactly create.tsx's own fields.
- *  Photos and the meetup spot are not editable here because the create form
- *  itself has no control for either. */
+ *  Photos, the meetup spot and the pickup hint are not editable here because
+ *  the create form has no control for any of them; an old hint is left as is. */
 export interface ListingEdit {
   title: string;
   description: string;
   price_cents: number;
   condition: ListingCondition;
   campus: Campus;
-  pickup_hint: string | null;
   accepts_cash: boolean;
   accepts_etransfer: boolean;
   category_id: string;

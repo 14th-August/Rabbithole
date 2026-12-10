@@ -93,7 +93,6 @@ export default function Edit() {
   const [payments, setPayments] = useState<PaymentMethod[]>(["cash"]);
   const [description, setDescription] = useState("");
   const [campus, setCampus] = useState<Campus | null>(null);
-  const [pickupHint, setPickupHint] = useState("");
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [problem, setProblem] = useState<ListingProblem | null>(null);
 
@@ -122,7 +121,6 @@ export default function Edit() {
         );
         setDescription(detail.description);
         setCampus(detail.campus);
-        setPickupHint(detail.pickup_hint ?? "");
         setCategoryId(detail.category.id);
       }
     });
@@ -162,7 +160,6 @@ export default function Edit() {
       acceptsEtransfer: payments.includes("etransfer"),
       description,
       campus,
-      pickupHint,
       categoryId,
     });
 
@@ -175,8 +172,6 @@ export default function Edit() {
       return;
     }
 
-    const trimmedHint = pickupHint.trim();
-
     const updated = await submit.run(
       supabase,
       listing.data.id,
@@ -186,7 +181,6 @@ export default function Edit() {
         price_cents: priceCents,
         condition,
         campus,
-        pickup_hint: trimmedHint === "" ? null : trimmedHint,
         accepts_cash: payments.includes("cash"),
         accepts_etransfer: payments.includes("etransfer"),
         category_id: categoryId,
@@ -312,19 +306,6 @@ export default function Edit() {
         </View>
 
         <View style={styles.group}>
-          <Text style={styles.groupLabel}>Meetup details (optional)</Text>
-          <Field
-            placeholder="Example: By the bus stop"
-            value={pickupHint}
-            onChangeText={setPickupHint}
-            multiline
-            maxLength={200}
-            style={styles.meetup}
-            error={problem?.field === "pickupHint" ? problem.message : null}
-          />
-        </View>
-
-        <View style={styles.group}>
           <Text style={styles.groupLabel}>Category</Text>
           <Select
             options={categoryOptions}
@@ -389,10 +370,6 @@ const styles = StyleSheet.create({
     fontFamily: "Figtree_400Regular",
     includeFontPadding: false,
     color: TEXT_TERTIARY,
-  },
-  meetup: {
-    minHeight: 64,
-    borderRadius: 14,
   },
   description: {
     minHeight: 112,
