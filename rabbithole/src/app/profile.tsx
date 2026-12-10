@@ -1,7 +1,7 @@
 /*
  * Date: 2026-12-10
  * Profile -- /profile: your own profile, as others see it, with edit and settings.
- * Opened from the profile glyph on every tab and pushed screen.
+ * Opened by tapping your own name as a seller; the profile glyph goes to Edit Profile.
 */
 
 import Ionicons from "@expo/vector-icons/Ionicons";
