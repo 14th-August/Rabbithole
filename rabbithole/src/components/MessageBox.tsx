@@ -205,7 +205,7 @@ const styles = StyleSheet.create({
     height: 8,
     borderRadius: 999,
     // Brand, links.
-    backgroundColor: "#0165F2",
+    backgroundColor: "#023b8b",
   },
   date: {
     fontSize: 13,

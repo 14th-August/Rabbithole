@@ -13,7 +13,7 @@ import {
   type ViewStyle,
 } from "react-native";
 
-const BRAND = "#0165F2";
+const BRAND = "#023b8b";
 const ON_BRAND = "#FFFFFF";
 const TEXT_TERTIARY = "#6B7688";
 

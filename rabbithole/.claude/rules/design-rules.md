@@ -13,9 +13,9 @@ rules for screens that do not exist were removed, not deferred into prose.
 its role. A colour used more than once in a file gets a named constant at the
 top.** There is no theme module, no provider, no `useTheme()`. Where a value
 appears once, the comment carries more than a name could; where it repeats, the
-name is what stops the copies drifting apart — `(tabs)/_layout.tsx` has one blue
-for the plus at rest and another for every selected tab, each in two or three
-places, and editing one of three literals is a bug waiting to happen.
+name is what stops the copies drifting apart — `(tabs)/_layout.tsx` uses its
+blue for the outline, every icon, the labels and the plus, and editing one of
+six literals is a bug waiting to happen.
 
 ```tsx
 export function Thing() {
@@ -58,8 +58,8 @@ the accepted cost, and the benefit is that a file is readable on its own.
 
 **Only `(tabs)/_layout.tsx` follows the repeat half of this rule so far.** Seven
 other files still repeat a literal — `sign-in`, `sign-up` and `verify` (`#4C5566`,
-plus `#0165F2` in `verify`), `(auth)/_layout` (`#FFFFFF`), `profile` (`#12161D`,
-`#DC2626`), `Button` (`#0165F2`), `Field` (`#EFF1F5`). That is a **pending
+plus `#023b8b` in `verify`), `(auth)/_layout` (`#FFFFFF`), `profile` (`#12161D`,
+`#DC2626`), `Field` (`#EFF1F5`). That is a **pending
 decision, not drift**: do not migrate them without being asked, and do not treat
 them as violations to fix in passing.
 
@@ -91,8 +91,7 @@ the literal into the file that needs it.
 | Secondary text | `#4C5566` |
 | Tertiary / labels | `#6B7688` |
 | Placeholder | `#9AA4B4` |
-| Brand, links | `#0165F2` |
-| Brand, selected | `#023b8b` |
+| Brand — links, fills, selection, back arrow | `#023b8b`. The only blue; the lighter `#0165F2` was retired 2026-12-10 |
 | On brand | `#FFFFFF` |
 | Error | `#DC2626` |
 | Presence: active / today / older | `#16A34A` / `#F59E0B` / `#DC2626`, always with a label |
@@ -118,7 +117,7 @@ app-wide default font -- and none sets `fontWeight` or `fontStyle`.
 
 ### Three literals that must not drift
 
-- **`#0165F2`** in `BootScreen.tsx` and `WelcomeOverlay.tsx` must equal
+- **`#023b8b`** in `BootScreen.tsx` and `WelcomeOverlay.tsx` must equal
   `expo-splash-screen.backgroundColor` in `app.json`. The OS paints the native
   splash from that value before any JavaScript runs; a mismatch flickers at the
   handover and reads as a bug.
@@ -145,9 +144,9 @@ between signup and confirmation — the email is the honest fallback.
 
 ## Accessibility
 
-- Text contrast targets WCAG AA — 4.5:1 body, 3:1 large text. `#0165F2` with
-  white reaches 5.07:1, which is why the brand blue is that value and not the
-  Expo starter's lighter one.
+- Text contrast targets WCAG AA — 4.5:1 body, 3:1 large text. `#023b8b` with
+  white reaches 10.5:1, so brand-blue text and white-on-blue both clear AA
+  at any size.
 - Every touchable has an `accessibilityLabel` and `accessibilityRole`. An
   icon-only button with no label is invisible to a screen reader.
 - `accessibilityState` carries `busy` for in-flight work and `selected` for a

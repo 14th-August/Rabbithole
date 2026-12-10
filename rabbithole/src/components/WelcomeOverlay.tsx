@@ -105,7 +105,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     // Must match `BootScreen` and `expo-splash-screen.backgroundColor` in
     // app.json, so the first run never changes colour under the user.
-    backgroundColor: "#0165F2",
+    backgroundColor: "#023b8b",
   },
   mark: {
     width: MARK_WIDTH,

@@ -64,9 +64,9 @@ import {
 } from "@/lib/utils";
 import type { ConversationSummary, Message, ReportReason } from "@/types";
 
-/** Brand blue. The viewer's own bubbles, the send button -- the same value
- *  as the Create tab's plus. */
-const BRAND = "#0165F2";
+/** Brand blue, the back arrow's. The viewer's own bubbles, the send button,
+ *  the back and options glyphs. */
+const BRAND = "#023b8b";
 /** On brand. Glyphs and text sitting on BRAND. */
 const ON_BRAND = "#FFFFFF";
 /** Primary text. */
@@ -1206,7 +1206,7 @@ const styles = StyleSheet.create({
   },
   backIcon: {
     // Brand, selected -- the same blue as a selected tab, on every back button.
-    color: "#023b8b",
+    color: BRAND,
   },
   headerText: {
     flex: 1,
@@ -1235,7 +1235,7 @@ const styles = StyleSheet.create({
   },
   optionsIcon: {
     // Brand, selected -- the same blue as the back chevron and a selected tab.
-    color: "#023b8b",
+    color: BRAND,
   },
   errorBanner: {
     paddingTop: 8,
@@ -1388,7 +1388,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     // Brand, selected -- the back chevron's blue.
-    backgroundColor: "#023b8b",
+    backgroundColor: BRAND,
   },
   attachIcon: {
     color: ON_BRAND,

@@ -28,11 +28,8 @@ import type { Campus } from "@/types";
 /** How long the slider must rest before the feed refetches. SearchField's 250. */
 const PRICE_DEBOUNCE_MS = 250;
 
-/** The darkened brand blue a selected tab wears. A chosen row matches it. */
+/** The brand blue, the back arrow's. A chosen row, the slider, and Reset. */
 const BRAND_SELECTED = "#023b8b";
-
-/** Brand blue. The Reset action, which reads as a link rather than a button. */
-const BRAND = "#0165F2";
 
 /** The sunken input fill, matching `Field` at rest. */
 const SURFACE_SUNKEN = "#EFF1F5";
@@ -445,7 +442,7 @@ export function FilterSheet({
                   track and thumb to the brand on every platform. */}
               <Host
                 matchContents={{ vertical: true }}
-                seedColor={BRAND}
+                seedColor={BRAND_SELECTED}
                 accessibilityLabel={"Max price: " + priceLabel}
                 style={styles.sliderHost}
               >
@@ -558,7 +555,7 @@ const styles = StyleSheet.create({
   },
   backIcon: {
     // Brand, selected -- the same blue as a selected tab, on every back button.
-    color: "#023b8b",
+    color: BRAND_SELECTED,
   },
   sheetTitle: {
     // Takes the slack, so Reset and the close glyph sit hard right whether or
@@ -576,7 +573,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 20,
     fontFamily: "Figtree_500Medium",
-    color: BRAND,
+    color: BRAND_SELECTED,
   },
   sheetList: {
     // Half a screen at most. `maxHeight` on the ScrollView rather than the

@@ -24,8 +24,8 @@
      swap the src.
 
   Colours are hardcoded, which is correct exactly here: an email cannot import
-  useTheme(). They mirror src/theme/palette.ts — #0165F2 is blue[500] (the
-  brand), #E5F0FF is blue[50], #12161D is neutral[900].
+  the app's styles. #023b8b is the brand blue (the app's back arrow), #E5F0FF
+  the pale panel behind the code, #12161D primary text.
 -->
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
        style="margin:0; padding:0; background-color:#F7F8FA;">
@@ -38,7 +38,7 @@
         <!-- Brand band. The rabbit carries alt text because many clients block
              remote images by default, and the email must still make sense. -->
         <tr>
-          <td align="center" style="background-color:#0165F2; padding:28px 24px;">
+          <td align="center" style="background-color:#023b8b; padding:28px 24px;">
             <img src="https://raw.githubusercontent.com/14th-August/Rabbithole/main/rabbithole/assets/images/logo-round.png"
                  width="64" height="64" alt="Rabbithole"
                  style="display:block; width:64px; height:64px; border-radius:32px; border:0; outline:none; text-decoration:none;">
@@ -68,7 +68,7 @@
             <table role="presentation" cellpadding="0" cellspacing="0" border="0">
               <tr>
                 <td align="center" style="background-color:#E5F0FF; border-radius:10px; padding:18px 28px;">
-                  <span style="font-family:'SF Mono',Menlo,Consolas,monospace; font-size:32px; line-height:38px; font-weight:700; letter-spacing:8px; color:#0165F2;">
+                  <span style="font-family:'SF Mono',Menlo,Consolas,monospace; font-size:32px; line-height:38px; font-weight:700; letter-spacing:8px; color:#023b8b;">
                     {{ .Token }}
                   </span>
                 </td>

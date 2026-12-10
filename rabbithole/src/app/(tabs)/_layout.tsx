@@ -14,10 +14,7 @@ import { NotificationBell } from "@/components/NotificationBell";
 import { ProfileGlyph } from "@/components/ProfileGlyph";
 import { useOverlay } from "@/lib/overlay";
 
-/** Brand blue. The plus at rest, and the same value as the app icon and splash. */
-const BRAND = "#0165F2";
-
-/** The darkened brand blue a selected tab wears — the plus and every label included. */
+/** The one brand blue, the back arrow's: every icon and label, the outline and the plus. */
 const BRAND_SELECTED = "#023b8b";
 
 /** The pill's own surface, and each tab scene's page white. */
@@ -28,9 +25,6 @@ const ON_BRAND = "#FFFFFF";
 
 /** Primary text. The pill's shadow. */
 const TEXT_PRIMARY = "#12161D";
-
-/** Tertiary text. The tabs you are not on. */
-const TEXT_TERTIARY = "#6B7688";
 
 /** Under React Navigation's 28, which crowded the narrowed pill. */
 const ICON_SIZE = 26;
@@ -125,7 +119,7 @@ export default function TabLayout() {
               // Skips the centring nudge; this one is meant to ride high.
               tabBarItemStyle: styles.tabBarItemRaised,
               // Takes `focused`, not `color`. The circle is its own fill rather
-              // than a tinted glyph, so selection darkens the button itself.
+              // than a tinted glyph, so selection deepens the button's glow.
               tabBarIcon: ({ focused }) => (
                 <View style={[styles.plus, focused ? styles.plusFocused : null]}>
                   <Ionicons name="add" size={24} color={styles.plusGlyph.color} />
@@ -221,10 +215,10 @@ const styles = StyleSheet.create({
     // the safe-area inset as padding inside it and squashes the icons.
     paddingTop: 0,
     paddingBottom: 0,
-    // An outline all the way round, in the back arrow's blue. Not the default
-    // top hairline, which on a pill draws a chord across the curve.
-    borderWidth: 1,
-    borderTopWidth: 1,
+    // A hairline all the way round, like the cards' outline. Not the default
+    // top-only border, which on a pill draws a chord across the curve.
+    borderWidth: StyleSheet.hairlineWidth,
+    borderTopWidth: StyleSheet.hairlineWidth,
     borderColor: BRAND_SELECTED,
     // Grey and soft — a surface lifted off the page, not a light.
     shadowColor: TEXT_PRIMARY,
@@ -250,8 +244,9 @@ const styles = StyleSheet.create({
     color: BRAND_SELECTED,
   },
   tabIcon: {
-    // Read by `tabBarInactiveTintColor`, not applied as a style.
-    color: TEXT_TERTIARY,
+    // Read by `tabBarInactiveTintColor`, not applied as a style. The same blue
+    // as selected: the filled glyph alone carries selection.
+    color: BRAND_SELECTED,
   },
   tabIconSelected: {
     // Read by `tabBarActiveTintColor`, not applied as a style.
@@ -263,12 +258,11 @@ const styles = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: 999,
-    // At rest; selection swaps this below.
-    backgroundColor: BRAND,
+    backgroundColor: BRAND_SELECTED,
     // Rides proud of the bar; the bar does not clip its items.
     marginTop: -6,
     // A glow in its own blue — the button lit, not held above a surface.
-    shadowColor: BRAND,
+    shadowColor: BRAND_SELECTED,
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.2,
     shadowRadius: 6,
@@ -276,10 +270,10 @@ const styles = StyleSheet.create({
     elevation: 7,
   },
   plusFocused: {
-    // Darkens like every other tab, only a fill rather than a glyph.
-    backgroundColor: BRAND_SELECTED,
-    // The glow follows the fill, or the halo outshines the button.
-    shadowColor: BRAND_SELECTED,
+    // The fill no longer changes with one blue, so selection brightens the
+    // glow instead -- the other tabs swap to a filled glyph.
+    shadowOpacity: 0.4,
+    elevation: 10,
   },
   plusGlyph: {
     // Read by the `Ionicons` `color` prop, not applied as a style.

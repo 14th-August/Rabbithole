@@ -349,6 +349,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   sectionTitle: {
+    textAlign: "center",
     fontSize: 20,
     lineHeight: 26,
     fontFamily: "BodoniModa_600SemiBold",
@@ -356,8 +357,13 @@ const styles = StyleSheet.create({
   },
   listingsRow: {
     gap: 16,
+    // Centres a row too short to scroll under the centred title; a longer one
+    // overflows, which leaves the grow nothing to centre and scrolls as before.
+    flexGrow: 1,
+    justifyContent: "center",
   },
   empty: {
+    textAlign: "center",
     fontSize: 14,
     lineHeight: 19,
     fontFamily: "Figtree_400Regular",

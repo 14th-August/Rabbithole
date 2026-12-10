@@ -537,6 +537,10 @@ const styles = StyleSheet.create({
     color: TEXT_PRIMARY,
   },
   price: {
+    // Drops the price 2pt below the row's centre, set by eye on a device to sit
+    // level with the username. `alignItems: "baseline"` cannot do it -- the
+    // seller box takes its baseline from the avatar, not the name.
+    marginTop: 4,
     fontSize: 20,
     lineHeight: 26,
     fontFamily: "Figtree_700Bold",
