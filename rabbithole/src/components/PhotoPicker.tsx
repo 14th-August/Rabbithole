@@ -157,6 +157,22 @@ export function PhotoPicker({ photos, onChange, max, disabled = false }: PhotoPi
     onChange(photos.filter((_, position) => position !== index));
   }
 
+  /*
+  * Def: moveBy
+  * Desc: Swaps a photo with its neighbour, -1 toward the front and +1 toward
+  * the back. Arrows rather than drag: no gesture library, one tap a step, and
+  * a screen reader can work them, which a drag cannot offer.
+  * Return: nothing; reports upward through onChange.
+  */
+  function moveBy(index: number, step: -1 | 1) {
+    const target = index + step;
+    if (target < 0 || target >= photos.length) return;
+
+    const next = [...photos];
+    [next[index], next[target]] = [next[target], next[index]];
+    onChange(next);
+  }
+
   const well = (
     <Pressable
       onPress={addPhoto}
@@ -209,6 +225,42 @@ export function PhotoPicker({ photos, onChange, max, disabled = false }: PhotoPi
           >
             <Ionicons name="close" size={16} color={styles.removeGlyph.color} />
           </Pressable>
+
+          {/* Absent at either end rather than disabled, like the add tile at
+              the cap. Moving a photo to the front is how it becomes the cover. */}
+          {photos.length > 1 ? (
+            <View style={styles.moves}>
+              {index > 0 ? (
+                <Pressable
+                  onPress={() => moveBy(index, -1)}
+                  disabled={isBusy}
+                  hitSlop={HIT_SLOP}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    index === 1
+                      ? "Make photo 2 the cover"
+                      : "Move photo " + (index + 1) + " earlier"
+                  }
+                  style={styles.move}
+                >
+                  <Ionicons name="chevron-back" size={16} color={styles.removeGlyph.color} />
+                </Pressable>
+              ) : null}
+
+              {index < photos.length - 1 ? (
+                <Pressable
+                  onPress={() => moveBy(index, 1)}
+                  disabled={isBusy}
+                  hitSlop={HIT_SLOP}
+                  accessibilityRole="button"
+                  accessibilityLabel={"Move photo " + (index + 1) + " later"}
+                  style={styles.move}
+                >
+                  <Ionicons name="chevron-forward" size={16} color={styles.removeGlyph.color} />
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
         </View>
       ))}
 
@@ -329,6 +381,23 @@ const styles = StyleSheet.create({
     height: 24,
     borderRadius: 999,
     // A white disc, so the glyph stays legible over a dark photo.
+    backgroundColor: ON_BRAND,
+  },
+  moves: {
+    position: "absolute",
+    right: 6,
+    bottom: 6,
+    flexDirection: "row",
+    // Wide enough that the two 44pt slops meet rather than overlap.
+    gap: 20,
+  },
+  move: {
+    alignItems: "center",
+    justifyContent: "center",
+    width: 24,
+    height: 24,
+    borderRadius: 999,
+    // The remove button's white disc, for the same legibility over a photo.
     backgroundColor: ON_BRAND,
   },
   removeGlyph: {
