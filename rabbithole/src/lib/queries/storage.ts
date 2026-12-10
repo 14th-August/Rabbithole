@@ -79,9 +79,10 @@ export function publicUrl(db: Db, bucket: BucketName, path: string | null): stri
 
 /*
 * Def: listingImagePath
-* Desc: Builds the object path for a listing photo. The owner's uuid MUST be the
-* first segment -- the storage policy matches (storage.foldername(name))[1]
-* against auth.uid(), so any other layout is refused at write time.
+* Desc: Builds the object path for a photo of a listing being created. The
+* owner's uuid MUST be the first segment -- the storage policy matches
+* (storage.foldername(name))[1] against auth.uid(). Once a listing is edited
+* the name no longer tracks position; added photos use freshListingImagePath.
 * Return: <sellerId>/<listingId>/<position>.jpg, position 0 being the cover.
 * The .jpg is accurate, not decorative: every photo is re-encoded before here.
 */
@@ -159,23 +160,32 @@ export async function removeAvatar(db: Db, userId: string, path: string | null):
 }
 
 /*
-* Def: uploadListingImage
-* Desc: Uploads one listing photo. `upsert` is on so retrying a half-finished
-* publish overwrites rather than failing on a duplicate -- the path is
-* deterministic, so a retry at the same position means the same photo.
-* Position is 0-based and must be 0-7; a CHECK enforces it.
-* Return: the path and the post-resize dimensions, which listing_images needs so
-* a card can reserve the right box instead of reflowing when the image arrives.
+* Def: freshListingImagePath
+* Desc: Builds the object path for a photo added to a listing that already
+* exists. A fresh name rather than <position>.jpg, for avatarPath's reason --
+* the same URL would keep showing the cached old photo -- and because
+* overwriting a live photo before set_listing_images commits would change the
+* listing even if that save then failed.
+* Return: <sellerId>/<listingId>/<time>-<random>.jpg.
 */
-export async function uploadListingImage(
-  db: Db,
-  sellerId: string,
-  listingId: string,
-  position: number,
-  asset: ImageAsset,
-): Promise<AsyncResult<UploadedImage>> {
-  const path = listingImagePath(sellerId, listingId, position);
+export function freshListingImagePath(sellerId: string, listingId: string): string {
+  const name = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  return `${sellerId}/${listingId}/${name}.jpg`;
+}
 
+/*
+* Def: putListingImage
+* Desc: Reads a normalised photo and uploads it to `path` in the listing
+* bucket. Shared by both listing uploads, which differ only in the path and
+* in whether an existing object may be overwritten.
+* Return: ok(null) once stored, or the sentence to show.
+*/
+async function putListingImage(
+  db: Db,
+  path: string,
+  asset: ImageAsset,
+  upsert: boolean,
+): Promise<AsyncResult<null>> {
   let bytes: Uint8Array;
   try {
     bytes = await readImageBytes(asset.uri);
@@ -192,7 +202,7 @@ export async function uploadListingImage(
     // the bytes, so the path, this header and the file all agree. The bucket
     // also rejects anything else, which is what keeps that true.
     contentType: "image/jpeg",
-    upsert: true,
+    upsert,
   });
 
   if (error) {
@@ -202,12 +212,66 @@ export async function uploadListingImage(
     return fail("That photo didn't upload. Check your connection and try again.");
   }
 
-  return ok({
-    storage_path: path,
-    position,
-    width: asset.width,
-    height: asset.height,
-  });
+  return ok(null);
+}
+
+/*
+* Def: uploadListingImage
+* Desc: Uploads one photo of a listing being created. `upsert` is on so
+* retrying a half-finished publish overwrites rather than failing on a
+* duplicate -- the path is deterministic, so a retry at the same position
+* means the same photo. Position is 0-based and must be 0-7; a CHECK enforces it.
+* Return: the path and the post-resize dimensions, which listing_images needs so
+* a card can reserve the right box instead of reflowing when the image arrives.
+*/
+export async function uploadListingImage(
+  db: Db,
+  sellerId: string,
+  listingId: string,
+  position: number,
+  asset: ImageAsset,
+): Promise<AsyncResult<UploadedImage>> {
+  const path = listingImagePath(sellerId, listingId, position);
+  const { error } = await putListingImage(db, path, asset, true);
+  if (error !== null) return fail(error);
+
+  return ok({ storage_path: path, position, width: asset.width, height: asset.height });
+}
+
+/*
+* Def: uploadNewListingImage
+* Desc: Uploads a photo added to an existing listing, under a fresh name. No
+* upsert: a fresh name that already exists is a bug, not a retry. Position is
+* left to set_listing_images, which takes the photos in order.
+* Return: the path and dimensions, everything a new listing_images row needs
+* but its position.
+*/
+export async function uploadNewListingImage(
+  db: Db,
+  sellerId: string,
+  listingId: string,
+  asset: ImageAsset,
+): Promise<AsyncResult<Omit<UploadedImage, "position">>> {
+  const path = freshListingImagePath(sellerId, listingId);
+  const { error } = await putListingImage(db, path, asset, false);
+  if (error !== null) return fail(error);
+
+  return ok({ storage_path: path, width: asset.width, height: asset.height });
+}
+
+/*
+* Def: removeListingImages
+* Desc: Best-effort delete of listing photos -- ones a save dropped, or
+* uploads a failed save left behind. Never throws and never reports: the
+* caller has already succeeded or failed on its own terms, and a leftover
+* file costs storage, not correctness.
+* Return: nothing.
+*/
+export async function removeListingImages(db: Db, paths: readonly string[]): Promise<void> {
+  if (paths.length === 0) return;
+
+  const { error } = await db.storage.from(BUCKETS.listingImages).remove([...paths]);
+  if (error) console.warn(`Could not remove listing photos ${paths.join(", ")}:`, error);
 }
 
 /*

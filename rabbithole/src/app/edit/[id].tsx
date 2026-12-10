@@ -1,10 +1,6 @@
 /*
- * Date: 2026-11-17
- * Edit -- /edit/[id]. Changes a listing's own fields; a root-level route,
- * sibling of conversation/[id].tsx, for the same reason: a focused task
- * screen with no tab bar reason to show. Photos are not editable here --
- * create.tsx has no control for replacing or reordering them either, so
- * this form has nothing to differ from it on that point.
+ * Date: 2026-12-10
+ * Edit -- /edit/[id]. Changes a listing's photos and fields; a root-level route, no tab bar.
  * Opened from Uploads' own ListingDetailSheet, via its Edit button.
 */
 
@@ -18,11 +14,18 @@ import { ChipPicker, ChipToggles, type ChipOption } from "@/components/Chips";
 import { Field } from "@/components/Field";
 import { FieldError } from "@/components/FieldError";
 import { HeaderGlyphs } from "@/components/HeaderGlyphs";
+import { PhotoPicker } from "@/components/PhotoPicker";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { Select, type SelectOption } from "@/components/Select";
 import { useAsync, type AsyncResult } from "@/lib/hooks";
 import { getCategories } from "@/lib/queries/categories";
-import { getListingDetail, updateListing } from "@/lib/queries/listings";
+import {
+  getListingDetail,
+  MAX_LISTING_PHOTOS,
+  saveListingEdit,
+  type ListingPhoto,
+} from "@/lib/queries/listings";
+import { BUCKETS, publicUrl } from "@/lib/queries/storage";
 import { supabase } from "@/lib/supabase";
 import {
   clampPriceInput,
@@ -31,7 +34,6 @@ import {
   type ListingProblem,
 } from "@/lib/utils";
 import type { Campus, Category, ListingCondition, ListingDetail, PaymentMethod } from "@/types";
-
 
 /** Tertiary text. The label above each control, and the currency symbol. */
 const TEXT_TERTIARY = "#6B7688";
@@ -73,11 +75,9 @@ function toCategoryOptions(rows: readonly Category[]): SelectOption<string>[] {
 
 /*
 * Def: Edit
-* Desc: Fetches the listing once via getListingDetail, which is also where
-* photoCount for validation comes from -- images themselves are not
-* editable here, but a listing already published always has at least one,
-* so passing that count through lets validateListing pass without asking
-* this form to manage photos it never shows.
+* Desc: Fetches the listing once via getListingDetail and seeds the form from
+* it, its photos as `kept` -- already uploaded, so only a new pick or a removal
+* costs anything on save.
 * Return: the edit form, or the listing's loading/not-found state.
 */
 export default function Edit() {
@@ -87,6 +87,7 @@ export default function Edit() {
 
   const [listing, setListing] = useState<AsyncResult<ListingDetail> | null>(null);
 
+  const [photos, setPhotos] = useState<ListingPhoto[]>([]);
   const [title, setTitle] = useState("");
   const [condition, setCondition] = useState<ListingCondition | null>(null);
   const [price, setPrice] = useState("");
@@ -98,7 +99,7 @@ export default function Edit() {
 
   const [categories, setCategories] = useState<AsyncResult<Category[]> | null>(null);
 
-  const submit = useAsync(updateListing);
+  const submit = useAsync(saveListingEdit);
 
   useEffect(() => {
     let active = true;
@@ -110,6 +111,13 @@ export default function Edit() {
 
       if (result.data !== null) {
         const detail = result.data;
+        // detail.images is already in position order, so the cover leads.
+        setPhotos(
+          detail.images.flatMap((image): ListingPhoto[] => {
+            const uri = publicUrl(supabase, BUCKETS.listingImages, image.storage_path);
+            return uri === null ? [] : [{ kind: "kept", id: image.id, uri }];
+          }),
+        );
         setTitle(detail.title);
         setCondition(detail.condition);
         setPrice((detail.price_cents / 100).toFixed(2));
@@ -140,19 +148,15 @@ export default function Edit() {
 
   /*
   * Def: handleSubmit
-  * Desc: Validates exactly like create.tsx, but with the listing's own
-  * current photo count standing in for a well a form with no PhotoPicker
-  * never populates.
+  * Desc: Validates exactly like create.tsx, photos included, then saves photos
+  * and fields through saveListingEdit.
   * Return: nothing; navigates back on success, sets problem on failure.
   */
   async function handleSubmit() {
     if (listing?.data == null) return;
 
     const found = validateListing({
-      // A draft may genuinely have zero photos -- this screen has no photo
-      // control to fix that, and the check exists to gate publishing, not to
-      // block editing a draft's other fields.
-      photoCount: Math.max(listing.data.images.length, 1),
+      photoCount: photos.length,
       title,
       condition,
       price,
@@ -174,6 +178,9 @@ export default function Edit() {
 
     const updated = await submit.run(
       supabase,
+      // Only the owner reaches this screen, so the seller is the caller; RLS
+      // and set_listing_images refuse anyone else regardless.
+      listing.data.seller.id,
       listing.data.id,
       {
         title: title.trim(),
@@ -185,6 +192,7 @@ export default function Edit() {
         accepts_etransfer: payments.includes("etransfer"),
         category_id: categoryId,
       },
+      photos,
     );
 
     if (updated === null) return;
@@ -230,6 +238,16 @@ export default function Edit() {
         bounces={false}
         overScrollMode="never"
       >
+        <View style={styles.photos}>
+          <PhotoPicker
+            photos={photos}
+            onChange={setPhotos}
+            max={MAX_LISTING_PHOTOS}
+            disabled={submit.isPending}
+          />
+          {problem?.field === "photos" ? <FieldError message={problem.message} /> : null}
+        </View>
+
         <View style={styles.group}>
           <Text style={styles.groupLabel}>Title</Text>
           <Field
@@ -374,6 +392,10 @@ const styles = StyleSheet.create({
   description: {
     minHeight: 112,
     borderRadius: 14,
+  },
+  photos: {
+    // create.tsx's: room under the pinned header, which its own gap cannot give.
+    marginTop: 16,
   },
   submit: {
     marginTop: 8,

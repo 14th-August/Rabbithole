@@ -18,8 +18,7 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import { Select, type SelectOption } from "@/components/Select";
 import { useAsync, type AsyncResult } from "@/lib/hooks";
 import { getCategories } from "@/lib/queries/categories";
-import { createListing, MAX_LISTING_PHOTOS } from "@/lib/queries/listings";
-import type { ImageAsset } from "@/lib/queries/storage";
+import { createListing, MAX_LISTING_PHOTOS, type ListingPhoto } from "@/lib/queries/listings";
 import { supabase } from "@/lib/supabase";
 import {
   clampPriceInput,
@@ -130,7 +129,7 @@ export default function Create() {
   const draftKey = sellerId === null ? null : `${CREATE_DRAFT_PREFIX}${sellerId}`;
   const restored = loadDraft(sellerId);
 
-  const [photos, setPhotos] = useState<ImageAsset[]>([]);
+  const [photos, setPhotos] = useState<ListingPhoto[]>([]);
   const [title, setTitle] = useState(restored?.title ?? "");
   const [condition, setCondition] = useState<ListingCondition | null>(restored?.condition ?? null);
   const [price, setPrice] = useState(restored?.price ?? "");
@@ -263,7 +262,9 @@ export default function Create() {
         accepts_cash: payments.includes("cash"),
         accepts_etransfer: payments.includes("etransfer"),
       },
-      photos,
+      // Every photo on a new listing is new; the filter is what tells
+      // TypeScript so, and narrows each to the ImageAsset createListing takes.
+      photos.filter((photo) => photo.kind === "new"),
     );
 
     if (listing === null) return;

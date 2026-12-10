@@ -1494,6 +1494,7 @@ export type Database = {
         };
         Returns: string;
       };
+      set_listing_images: { Args: { p_images: Json; p_listing_id: string }; Returns: string[] };
       submit_report: {
         Args: {
           p_details?: string;
