@@ -435,8 +435,8 @@ export async function updateListing(
 }
 
 /** How many photos one listing may carry. A product rule, not a schema one --
- *  `listing_images.position` CHECKs 0 to 7, so raising this needs no
- *  migration. createListing enforces it again, so the two cannot drift. */
+ *  `listing_images.position` CHECKs 0 to 7. createListing enforces it, and so
+ *  does set_listing_images's `between 1 and 4`: raising it means that too. */
 export const MAX_LISTING_PHOTOS = 4;
 
 /*
