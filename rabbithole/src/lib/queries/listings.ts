@@ -6,7 +6,7 @@
 
 import type { Db } from "@/lib/supabase";
 import type { AsyncResult } from "@/lib/hooks";
-import { searchTokens } from "@/lib/utils";
+import { priceRangeForToken, searchTokens } from "@/lib/utils";
 import type {
   Campus,
   Listing,
@@ -176,16 +176,19 @@ export async function getListingFeed(
   // One AND-ed group per word, each an OR of: a substring of the title or
   // description (what makes "calc" find "Calculus" as you type -- full-text
   // alone only matches whole stemmed words), or a stemmed prefix on
-  // search_vector (what lets "textbook" find "textbooks"). searchTokens leaves
-  // only letters and digits, so nothing in a token is filter syntax.
-  // Matching only, no relevance ordering: results still order by `sort`.
-  const searched = searchTokens(options.search ?? "").reduce(
-    (query, token) =>
-      query.or(
-        `title.ilike.*${token}*,description.ilike.*${token}*,search_vector.fts(english)."${token}:*"`,
-      ),
-    capped,
-  );
+  // search_vector (what lets "textbook" find "textbooks"), or for a number,
+  // the price in that dollar (what lets "80" find a listing at $80.50).
+  // searchTokens leaves only letters and digits, so nothing in a token is
+  // filter syntax. Matching only, no relevance ordering: results order by `sort`.
+  const searched = searchTokens(options.search ?? "").reduce((query, token) => {
+    const price = priceRangeForToken(token);
+    const priceMatch =
+      price === null ? "" : `,and(price_cents.gte.${price.min},price_cents.lte.${price.max})`;
+
+    return query.or(
+      `title.ilike.*${token}*,description.ilike.*${token}*,search_vector.fts(english)."${token}:*"${priceMatch}`,
+    );
+  }, capped);
 
   const sort = SORTS[options.sort ?? "newest"];
 
