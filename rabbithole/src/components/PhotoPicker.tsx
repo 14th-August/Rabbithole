@@ -1,7 +1,7 @@
 /*
  * Date: 2026-10-30
- * PhotoPicker: the photo well on the Create form, camera or library.
- * Used by src/app/(tabs)/create.tsx, which owns the array it reports.
+ * PhotoPicker: the photo well for a listing, camera or library, over photos new and kept.
+ * Used by src/app/(tabs)/create.tsx and src/app/edit/[id].tsx, each owning the array it reports.
 */
 
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -11,7 +11,7 @@ import { useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { normalizeToJpeg } from "@/lib/images";
-import type { ImageAsset } from "@/lib/queries/storage";
+import type { ListingPhoto } from "@/lib/queries/listings";
 
 /** Brand blue. The add glyph, and the cover badge. */
 const BRAND = "#023b8b";
@@ -41,11 +41,11 @@ const HIT_SLOP = { top: 10, bottom: 10, left: 10, right: 10 };
 
 /** Props for {@link PhotoPicker}. */
 export interface PhotoPickerProps {
-  /** In display order. `photos[0]` becomes the cover. */
-  photos: readonly ImageAsset[];
+  /** In display order. `photos[0]` becomes the cover. Kept and new mix freely. */
+  photos: readonly ListingPhoto[];
 
   /** Called with the whole next array, never with a delta. */
-  onChange: (photos: ImageAsset[]) => void;
+  onChange: (photos: ListingPhoto[]) => void;
 
   /** How many are allowed. Passed in, not imported: that rule is the query layer's. */
   max: number;
@@ -85,10 +85,11 @@ export function PhotoPicker({ photos, onChange, max, disabled = false }: PhotoPi
 
     // Sequential, not `Promise.all`: four full-resolution decodes at once is
     // how an older phone runs out of memory mid-pick.
-    const added: ImageAsset[] = [];
+    const added: ListingPhoto[] = [];
     for (const asset of assets.slice(0, room)) {
       const normalized = await normalizeToJpeg(asset);
-      if (normalized) added.push(normalized);
+      // Tagged `new`: anything picked here is a local file still to upload.
+      if (normalized) added.push({ kind: "new", ...normalized });
     }
 
     setIsPreparing(false);

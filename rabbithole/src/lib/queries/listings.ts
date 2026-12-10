@@ -1,7 +1,7 @@
 /*
  * Date: 2026-11-02
- * Reading and writing listings: the Browse feed, and createListing's post.
- * Used by Discover, Saved and create.tsx.
+ * Reading and writing listings: the Browse feed, createListing's post, and saving an edit.
+ * Used by Discover, Saved, Uploads, create.tsx and edit/[id].tsx.
 */
 
 import type { Db } from "@/lib/supabase";
@@ -9,6 +9,7 @@ import type { AsyncResult } from "@/lib/hooks";
 import { priceRangeForToken, searchTokens } from "@/lib/utils";
 import type {
   Campus,
+  Json,
   Listing,
   ListingCondition,
   ListingDetail,
@@ -18,7 +19,13 @@ import type {
 
 import { fail, ok, requireRows, toMessage } from "./errors";
 import { viewRow, viewRows } from "./rows";
-import { sweepMessageMediaCleanup, uploadListingImage, type ImageAsset } from "./storage";
+import {
+  removeListingImages,
+  sweepMessageMediaCleanup,
+  uploadListingImage,
+  uploadNewListingImage,
+  type ImageAsset,
+} from "./storage";
 
 /** The columns of `listings` {@link Listing} declares -- not `*`, since
  *  `search_vector` is a generated tsvector no type carries and the largest
@@ -383,9 +390,17 @@ export async function removeListing(db: Db, listingId: string): Promise<AsyncRes
   return ok(null);
 }
 
+/** One photo in a listing's picker: already on the listing, or newly picked.
+ *  Kept photos carry the row id and their public URL; new ones are an
+ *  ImageAsset, whose `uri` must stay a local file -- an https URL in one would
+ *  compile, then fail to upload on native and quietly re-upload on web. */
+export type ListingPhoto =
+  | { kind: "kept"; id: string; uri: string }
+  | ({ kind: "new" } & ImageAsset);
+
 /** What {@link updateListing} may change -- exactly create.tsx's own fields.
- *  Photos, the meetup spot and the pickup hint are not editable here because
- *  the create form has no control for any of them; an old hint is left as is. */
+ *  Photos go through {@link saveListingPhotos} instead; the meetup spot and the
+ *  pickup hint have no control on either form, and an old hint is left as is. */
 export interface ListingEdit {
   title: string;
   description: string;
@@ -423,6 +438,78 @@ export async function updateListing(
  *  `listing_images.position` CHECKs 0 to 7, so raising this needs no
  *  migration. createListing enforces it again, so the two cannot drift. */
 export const MAX_LISTING_PHOTOS = 4;
+
+/*
+* Def: saveListingPhotos
+* Desc: Makes `photos`, in order, the listing's whole photo set. New photos
+* upload first, one at a time like createListing, so a failure there leaves
+* the listing untouched; then set_listing_images swaps the rows in one
+* transaction. Files are deleted only after it commits, or a failed save
+* would leave rows pointing at nothing.
+* Return: ok(null), or the sentence to show -- the listing unchanged either way it fails.
+*/
+export async function saveListingPhotos(
+  db: Db,
+  sellerId: string,
+  listingId: string,
+  photos: readonly ListingPhoto[],
+): Promise<AsyncResult<null>> {
+  if (photos.length === 0 || photos.length > MAX_LISTING_PHOTOS) {
+    return fail(`A listing needs between 1 and ${MAX_LISTING_PHOTOS} photos.`);
+  }
+
+  const uploaded: string[] = [];
+  const payload: Json[] = [];
+
+  for (const photo of photos) {
+    if (photo.kind === "kept") {
+      payload.push({ id: photo.id });
+      continue;
+    }
+
+    const result = await uploadNewListingImage(db, sellerId, listingId, photo);
+    if (result.data === null) {
+      void removeListingImages(db, uploaded);
+      return fail(result.error ?? "That photo didn't upload.");
+    }
+
+    uploaded.push(result.data.storage_path);
+    payload.push(result.data);
+  }
+
+  const { data: removed, error } = await db.rpc("set_listing_images", {
+    p_listing_id: listingId,
+    p_images: payload,
+  });
+
+  if (error) {
+    void removeListingImages(db, uploaded);
+    return fail(toMessage(error));
+  }
+
+  void removeListingImages(db, removed ?? []);
+  return ok(null);
+}
+
+/*
+* Def: saveListingEdit
+* Desc: The Edit screen's one save: photos, then fields. Not atomic across the
+* two -- photos can land and the fields fail -- but updateListing is safe to
+* retry, so pressing Save again finishes the job.
+* Return: the updated listing row, or the first failure's sentence.
+*/
+export async function saveListingEdit(
+  db: Db,
+  sellerId: string,
+  listingId: string,
+  edit: ListingEdit,
+  photos: readonly ListingPhoto[],
+): Promise<AsyncResult<Listing>> {
+  const saved = await saveListingPhotos(db, sellerId, listingId, photos);
+  if (saved.error !== null) return fail(saved.error);
+
+  return updateListing(db, listingId, edit);
+}
 
 /*
 * Def: createListing
