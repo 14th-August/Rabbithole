@@ -28,7 +28,7 @@ export { groupMessages, type MessageGroup } from "./messageGrouping";
 
 export { presenceOf, type Presence } from "./presence";
 
-export { MAX_SEARCH_TOKENS, searchTokens } from "./search";
+export { MAX_SEARCH_TOKENS, priceRangeForToken, searchTokens } from "./search";
 
 export {
   MESSAGE_EDIT_WINDOW_MS,
