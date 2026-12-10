@@ -25,7 +25,8 @@ const PROFILE_HIT_SLOP = { top: 8, bottom: 8, left: 0, right: 8 };
 * Desc: A 44pt button holding your avatar as a 30pt disc, or the person glyph
 * when you have no photo or it fails (keyed on the failed URL, so a new photo
 * gets a fresh try). Reads the session's profile, so an Edit Profile save
-* shows here at once. `navigate`, not `push`: on /profile it stays put.
+* shows here at once. Opens Edit Profile directly -- its gear holds the
+* settings too. `navigate`, not `push`: on /edit-profile it stays put.
 * Return: the button; the caller places it through `style`.
 */
 export function ProfileGlyph({ style }: { style?: StyleProp<ViewStyle> }) {
@@ -38,9 +39,9 @@ export function ProfileGlyph({ style }: { style?: StyleProp<ViewStyle> }) {
 
   return (
     <Pressable
-      onPress={() => router.navigate("/profile")}
+      onPress={() => router.navigate("/edit-profile")}
       accessibilityRole="button"
-      accessibilityLabel="Your profile"
+      accessibilityLabel="Edit your profile"
       hitSlop={PROFILE_HIT_SLOP}
       style={[styles.button, style]}
     >
