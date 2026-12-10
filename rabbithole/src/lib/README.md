@@ -9,9 +9,10 @@ rather than shape, and everything that talks to Supabase.
 | --- | --- |
 | `supabase.ts` | The client, its session storage, and token refresh |
 | `verification/` | Sign-up, sign-in, the current session, and the form checks that guard them |
-| `queries/` | `errors.ts` (raw failures to sentences), `rows.ts` (the view-nullability cast), and one module per thing touched: `profiles.ts`, `listings.ts`, `categories.ts`, `meetups.ts`, `storage.ts`, `conversations.ts`, `messages.ts`, `notifications.ts` |
+| `queries/` | `errors.ts` (raw failures to sentences), `rows.ts` (the view-nullability cast), and one module per thing touched: `profiles.ts`, `listings.ts`, `categories.ts`, `meetups.ts`, `storage.ts`, `conversations.ts`, `messages.ts`, `notifications.ts`, `reviews.ts` |
 | `hooks/` | `useAsync` — one request's lifecycle; `usePaged` — an accumulating paged list |
 | `images.ts` | Re-encoding a picked photo to JPEG before it is uploaded |
+| `confirm.ts` | `confirmAction`: a yes/no prompt that also works on web, where `Alert.alert` does nothing |
 | `media.ts` | Picking one photo or video for a chat: photos through `normalizeToJpeg`, videos checked against the 30 s / 50 MB caps without being read into memory |
 | `utils/` | Pure helpers. No database, no React, no native modules |
 

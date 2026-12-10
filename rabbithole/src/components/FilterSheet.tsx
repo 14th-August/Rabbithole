@@ -6,7 +6,7 @@
 
 import { Host, Slider } from "@expo/ui";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Modal,
@@ -24,6 +24,9 @@ import { type SelectOption } from "@/components/Select";
 import type { FeedSort } from "@/lib/queries/listings";
 import { formatCampus, formatPrice } from "@/lib/utils";
 import type { Campus } from "@/types";
+
+/** How long the slider must rest before the feed refetches. SearchField's 250. */
+const PRICE_DEBOUNCE_MS = 250;
 
 /** The darkened brand blue a selected tab wears. A chosen row matches it. */
 const BRAND_SELECTED = "#023b8b";
@@ -170,7 +173,53 @@ export function FilterSheet({
 
   // `0` is free only, so the label cannot be a falsiness check. formatPrice
   // turns 0 into "Free" and is the one place that decision lives.
-  const priceLabel = maxPrice === null ? "Any price" : formatPrice(maxPrice * 100);
+  // The slider's own value while dragging. The feed refetches on every
+  // committed change, so a drag commits once it settles (as SearchField does
+  // for typing) rather than once per dollar -- about 450 requests for a drag
+  // from $500 to $50. `undefined` = no drag in flight; follow the prop.
+  const [draftPrice, setDraftPrice] = useState<number | null | undefined>(undefined);
+  const priceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (priceTimer.current !== null) clearTimeout(priceTimer.current);
+    },
+    [],
+  );
+
+  /*
+  * Def: handlePriceDrag
+  * Desc: Shows the new value at once and commits it 250 ms after the last
+  * movement. The top of the scale is "no cap", not a cap of the dearest item.
+  * Return: nothing.
+  */
+  function handlePriceDrag(next: number) {
+    const value = priceCeiling !== null && next >= priceCeiling ? null : Math.round(next);
+    setDraftPrice(value);
+
+    if (priceTimer.current !== null) clearTimeout(priceTimer.current);
+    priceTimer.current = setTimeout(() => {
+      priceTimer.current = null;
+      onMaxPriceChange(value);
+      setDraftPrice(undefined);
+    }, PRICE_DEBOUNCE_MS);
+  }
+
+  /*
+  * Def: handleReset
+  * Desc: Drops a drag still waiting to commit, so it can't land on top of the
+  * reset a moment later.
+  * Return: nothing.
+  */
+  function handleReset() {
+    if (priceTimer.current !== null) clearTimeout(priceTimer.current);
+    priceTimer.current = null;
+    setDraftPrice(undefined);
+    onReset();
+  }
+
+  const shownPrice = draftPrice === undefined ? maxPrice : draftPrice;
+  const priceLabel = shownPrice === null ? "Any price" : formatPrice(shownPrice * 100);
 
   const hasSlider = priceCeiling !== null && priceCeiling > 0;
 
@@ -263,7 +312,7 @@ export function FilterSheet({
 
             {panel === "root" && isFiltered ? (
               <Pressable
-                onPress={onReset}
+                onPress={handleReset}
                 accessibilityRole="button"
                 accessibilityLabel="Reset all filters"
                 style={styles.headerButton}
@@ -406,13 +455,8 @@ export function FilterSheet({
                   // Whole dollars. Cents would offer $212.37 as a browsing
                   // ceiling, which nobody is looking for.
                   step={1}
-                  value={maxPrice ?? priceCeiling}
-                  onValueChange={(next) =>
-                    // At the top of the scale there is nothing to exclude, so
-                    // that is "no cap" rather than a cap of the dearest item --
-                    // otherwise the funnel would read as filtered at rest.
-                    onMaxPriceChange(next >= priceCeiling ? null : Math.round(next))
-                  }
+                  value={shownPrice ?? priceCeiling}
+                  onValueChange={handlePriceDrag}
                 />
               </Host>
 

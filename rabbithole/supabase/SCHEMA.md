@@ -1,9 +1,9 @@
 # Schema
 
 The picture and the access rules. Column detail lives in
-`src/types/database.ts`. Read from the local stack on **2026-12-08**.
+`src/types/database.ts`. Read from the local stack on **2026-12-10**.
 
-**17 tables · 5 views · 35 foreign keys**, plus `private.reports` (written only
+**16 tables · 5 views · 33 foreign keys**, plus `private.reports` (written only
 by `submit_report` / `report_and_block`, readable by nobody).
 
 ## Entity relationships
@@ -16,7 +16,6 @@ erDiagram
     profiles ||--o{ saved_listings : "saves"
     profiles ||--o{ conversations : "buyer / seller"
     profiles ||--o{ messages : "sends / receives"
-    profiles ||--o{ follows : "follows"
     profiles ||--o{ blocks : "blocks"
     profiles ||--o{ user_devices : "signs in on"
     profiles ||--o{ notifications : "receives / acts"
@@ -40,6 +39,7 @@ erDiagram
     conversations ||--o{ conversation_mutes : "muted by"
     conversations ||--o{ notifications : "about"
     orders ||--o| reviews : "rated by"
+    conversations ||--o{ reviews : "sale rated by"
 ```
 
 ## Views
@@ -52,7 +52,10 @@ erDiagram
 | `my_profile` | The caller's own row. |
 | `public_profiles` | Anyone's public fields. |
 
-All `security_invoker`. Views report every column nullable; narrow with
+`listing_*` and `conversation_summaries` are `security_invoker`; the two
+profile views are definer views (that is what hides `last_active_at`). **Every
+view is SELECT-only** -- a definer view over one table is auto-updatable, and a
+write grant on it writes past RLS. Views report every column nullable; narrow with
 `viewRow` / `viewRows`. **Never `select *` from `profiles`** — column grants
 split it, and the statement is refused.
 
@@ -73,7 +76,7 @@ Storage API (`sweepMessageMediaCleanup`). SQL can't delete storage objects.
 `decline_order` · `confirm_meetup` · `confirm_handoff` · `cancel_order` ·
 `renew_listing` · `remove_listing` · `confirm_item_handoff` · `undo_item_handoff` · `mark_conversation_read` · `edit_message` · `remove_message` ·
 `mark_notifications_read` · `submit_report` · `report_and_block` ·
-`register_device` · `delete_my_account` · `is_account_active`
+`register_device` · `delete_my_account` · `is_account_active` · `submit_sale_rating`
 
 Everything else (triggers, `is_blocked_between`, the scheduled sweeps, the VIU
 auth hook) is revoked from clients.
@@ -86,12 +89,29 @@ auth hook) is revoked from clients.
   deleted by clients -- removal is `remove_listing` only. A new table gets the
   same treatment -- Supabase's default grant is every column.
 - **Per-user rate limits** live in `private.rate_limits`, checked by `a0_*`
-  BEFORE triggers (messages, new conversations, listings, renewals, reports,
+  BEFORE triggers (messages, new conversations, listings, renewals -- once a
+  day per listing and 20 a day per seller -- reports,
   edits, handoff confirms, storage uploads). `report_and_block` always
   blocks, even past the report limit. A refusal is SQLSTATE `PT429`. Auth (sign-up, OTP,
   email) is limited by GoTrue settings, not here.
 - **Removing a listing keeps evidence.** Its threads are archived and reports
   on their messages are re-pointed at the sender with a snapshot.
+- **Deleting an account is soft.** `delete_my_account` anonymises the profile,
+  sets `status = 'deleted'`, removes its live listings, retires the username
+  for a year (`private.retired_usernames`) and bans the auth user; messages,
+  reviews and reports stay. The client deletes the avatar file first.
+- **A sale is rated through `submit_sale_rating` only.** Once both sides
+  confirmed the handoff, each rates the other 1-5 once; the review hangs off
+  `conversation_id` (or, for the legacy orders flow, `order_id`). Clients hold
+  SELECT on `reviews` and nothing else.
+- **Only an active account acts.** `a1_require_active*` triggers refuse a
+  non-active caller's profile and listing edits, message edits, handoff
+  confirms, device registration and saves, and refuse messages or new threads
+  to a non-active account; storage uploads check it too. Reports and blocks
+  stay open.
+- **Listing status moves are limited.** A client may go draft → active and
+  active ↔ reserved (`a1_guard_status`); removed, expired and sold are set
+  only by the server's functions.
 - **Writes with side effects are RPCs.** Orders, conversations, notifications
   and reports have no client write path; the functions above own them.
 - **A block closes threads.** `apply_block` sets `closed_at`; new messages and

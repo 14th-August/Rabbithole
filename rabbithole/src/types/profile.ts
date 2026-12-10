@@ -33,20 +33,6 @@ export interface PublicProfile {
    */
   last_active_at: string | null;
 
-  /** `false` means the Follow button renders unavailable, not an error on tap. */
-  allow_follows: boolean;
-
-  /** Completed orders as the seller. Server-written; clients cannot raise it. */
-  completed_sales: number;
-
-  /**
-   * 0-1, not a percentage, so nobody has to remember the scale. `null` means too
-   * few conversations to say — which is NOT 0%, the same distinction
-   * `rating_avg` makes, for the same reason.
-   */
-  response_rate: number | null;
-  median_response_minutes: number | null;
-
   /**
    * Generated in Postgres from `rating_sum / rating_count`. `null` means no
    * reviews yet — NOT a rating of 0, and the UI must render it differently
@@ -62,13 +48,6 @@ export interface PublicProfile {
 
   status: AccountStatus;
 
-  /**
-   * When the `@my.viu.ca` address was last confirmed, or `null` if never. A
-   * timestamp rather than a boolean because VIU addresses expire at graduation,
-   * and "how stale is this" is a question a boolean cannot answer.
-   */
-  viu_verified_at: string | null;
-
   created_at: string;
 }
 
@@ -80,11 +59,7 @@ export interface MyProfile extends PublicProfile {
   /** Whether `last_active_at` is exposed to others. Editable in Settings. */
   show_last_active: boolean;
 
-  /**
-   * Push preferences. Per-account, unlike follow alerts, which are per-follow
-   * (`follows.notify`) because following twelve sellers and wanting alerts from
-   * two is the normal case.
-   */
+  /** Push preferences, per account. */
   notify_messages: boolean;
   notify_orders: boolean;
   notify_new_listings: boolean;

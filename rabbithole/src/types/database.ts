@@ -274,71 +274,6 @@ export type Database = {
           },
         ];
       };
-      follows: {
-        Row: {
-          created_at: string;
-          followed_id: string;
-          follower_id: string;
-          notify: boolean;
-        };
-        ComputedFields: never;
-        Insert: {
-          created_at?: string;
-          followed_id: string;
-          follower_id: string;
-          notify?: boolean;
-        };
-        Update: {
-          created_at?: string;
-          followed_id?: string;
-          follower_id?: string;
-          notify?: boolean;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "follows_followed_id_fkey";
-            columns: ["followed_id"];
-            isOneToOne: false;
-            referencedRelation: "my_profile";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "follows_followed_id_fkey";
-            columns: ["followed_id"];
-            isOneToOne: false;
-            referencedRelation: "profiles";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "follows_followed_id_fkey";
-            columns: ["followed_id"];
-            isOneToOne: false;
-            referencedRelation: "public_profiles";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "follows_follower_id_fkey";
-            columns: ["follower_id"];
-            isOneToOne: false;
-            referencedRelation: "my_profile";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "follows_follower_id_fkey";
-            columns: ["follower_id"];
-            isOneToOne: false;
-            referencedRelation: "profiles";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "follows_follower_id_fkey";
-            columns: ["follower_id"];
-            isOneToOne: false;
-            referencedRelation: "public_profiles";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
       listing_categories: {
         Row: {
           category_id: string;
@@ -752,13 +687,6 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "notifications_message_id_fkey";
-            columns: ["message_id"];
-            isOneToOne: false;
-            referencedRelation: "messages";
-            referencedColumns: ["id"];
-          },
-          {
             foreignKeyName: "notifications_actor_id_fkey";
             columns: ["actor_id"];
             isOneToOne: false;
@@ -791,6 +719,13 @@ export type Database = {
             columns: ["conversation_id"];
             isOneToOne: false;
             referencedRelation: "conversations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "notifications_message_id_fkey";
+            columns: ["message_id"];
+            isOneToOne: false;
+            referencedRelation: "messages";
             referencedColumns: ["id"];
           },
           {
@@ -947,15 +882,12 @@ export type Database = {
       };
       profiles: {
         Row: {
-          allow_follows: boolean;
           avatar_path: string | null;
           bio: string | null;
           campus: Database["public"]["Enums"]["campus"] | null;
-          completed_sales: number;
           created_at: string;
           id: string;
           last_active_at: string | null;
-          median_response_minutes: number | null;
           notify_listing_expiry: boolean;
           notify_messages: boolean;
           notify_new_listings: boolean;
@@ -963,24 +895,19 @@ export type Database = {
           rating_avg: number | null;
           rating_count: number;
           rating_sum: number;
-          response_rate: number | null;
           show_last_active: boolean;
           status: Database["public"]["Enums"]["account_status"];
           updated_at: string;
           username: string;
-          viu_verified_at: string | null;
         };
         ComputedFields: never;
         Insert: {
-          allow_follows?: boolean;
           avatar_path?: string | null;
           bio?: string | null;
           campus?: Database["public"]["Enums"]["campus"] | null;
-          completed_sales?: number;
           created_at?: string;
           id: string;
           last_active_at?: string | null;
-          median_response_minutes?: number | null;
           notify_listing_expiry?: boolean;
           notify_messages?: boolean;
           notify_new_listings?: boolean;
@@ -988,23 +915,18 @@ export type Database = {
           rating_avg?: never;
           rating_count?: number;
           rating_sum?: number;
-          response_rate?: number | null;
           show_last_active?: boolean;
           status?: Database["public"]["Enums"]["account_status"];
           updated_at?: string;
           username: string;
-          viu_verified_at?: string | null;
         };
         Update: {
-          allow_follows?: boolean;
           avatar_path?: string | null;
           bio?: string | null;
           campus?: Database["public"]["Enums"]["campus"] | null;
-          completed_sales?: number;
           created_at?: string;
           id?: string;
           last_active_at?: string | null;
-          median_response_minutes?: number | null;
           notify_listing_expiry?: boolean;
           notify_messages?: boolean;
           notify_new_listings?: boolean;
@@ -1012,21 +934,20 @@ export type Database = {
           rating_avg?: never;
           rating_count?: number;
           rating_sum?: number;
-          response_rate?: number | null;
           show_last_active?: boolean;
           status?: Database["public"]["Enums"]["account_status"];
           updated_at?: string;
           username?: string;
-          viu_verified_at?: string | null;
         };
         Relationships: [];
       };
       reviews: {
         Row: {
           body: string | null;
+          conversation_id: string | null;
           created_at: string;
           id: string;
-          order_id: string;
+          order_id: string | null;
           rating: number;
           reviewee_id: string;
           reviewer_id: string;
@@ -1034,23 +955,39 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           body?: string | null;
+          conversation_id?: string | null;
           created_at?: string;
           id?: string;
-          order_id: string;
+          order_id?: string | null;
           rating: number;
           reviewee_id: string;
           reviewer_id: string;
         };
         Update: {
           body?: string | null;
+          conversation_id?: string | null;
           created_at?: string;
           id?: string;
-          order_id?: string;
+          order_id?: string | null;
           rating?: number;
           reviewee_id?: string;
           reviewer_id?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: "reviews_conversation_id_fkey";
+            columns: ["conversation_id"];
+            isOneToOne: false;
+            referencedRelation: "conversation_summaries";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "reviews_conversation_id_fkey";
+            columns: ["conversation_id"];
+            isOneToOne: false;
+            referencedRelation: "conversations";
+            referencedColumns: ["id"];
+          },
           {
             foreignKeyName: "reviews_order_id_fkey";
             columns: ["order_id"];
@@ -1417,129 +1354,99 @@ export type Database = {
       };
       my_profile: {
         Row: {
-          allow_follows: boolean;
           avatar_path: string | null;
           bio: string | null;
           campus: Database["public"]["Enums"]["campus"] | null;
-          completed_sales: number;
           created_at: string;
           id: string;
           last_active_at: string | null;
-          median_response_minutes: number | null;
           notify_listing_expiry: boolean;
           notify_messages: boolean;
           notify_new_listings: boolean;
           notify_orders: boolean;
           rating_avg: number | null;
           rating_count: number;
-          response_rate: number | null;
           show_last_active: boolean;
           status: Database["public"]["Enums"]["account_status"];
           updated_at: string;
           username: string;
-          viu_verified_at: string | null;
         };
         ComputedFields: never;
         Insert: {
-          allow_follows?: boolean | null;
           avatar_path?: string | null;
           bio?: string | null;
           campus?: Database["public"]["Enums"]["campus"] | null;
-          completed_sales?: number | null;
           created_at?: string | null;
           id?: string | null;
           last_active_at?: string | null;
-          median_response_minutes?: number | null;
           notify_listing_expiry?: boolean | null;
           notify_messages?: boolean | null;
           notify_new_listings?: boolean | null;
           notify_orders?: boolean | null;
           rating_avg?: number | null;
           rating_count?: number | null;
-          response_rate?: number | null;
           show_last_active?: boolean | null;
           status?: Database["public"]["Enums"]["account_status"] | null;
           updated_at?: string | null;
           username?: string | null;
-          viu_verified_at?: string | null;
         };
         Update: {
-          allow_follows?: boolean | null;
           avatar_path?: string | null;
           bio?: string | null;
           campus?: Database["public"]["Enums"]["campus"] | null;
-          completed_sales?: number | null;
           created_at?: string | null;
           id?: string | null;
           last_active_at?: string | null;
-          median_response_minutes?: number | null;
           notify_listing_expiry?: boolean | null;
           notify_messages?: boolean | null;
           notify_new_listings?: boolean | null;
           notify_orders?: boolean | null;
           rating_avg?: number | null;
           rating_count?: number | null;
-          response_rate?: number | null;
           show_last_active?: boolean | null;
           status?: Database["public"]["Enums"]["account_status"] | null;
           updated_at?: string | null;
           username?: string | null;
-          viu_verified_at?: string | null;
         };
         Relationships: [];
       };
       public_profiles: {
         Row: {
-          allow_follows: boolean;
           avatar_path: string | null;
           bio: string | null;
           campus: Database["public"]["Enums"]["campus"] | null;
-          completed_sales: number;
           created_at: string;
           id: string;
           last_active_at: string | null;
-          median_response_minutes: number | null;
           rating_avg: number | null;
           rating_count: number;
-          response_rate: number | null;
           status: Database["public"]["Enums"]["account_status"];
           username: string;
-          viu_verified_at: string | null;
         };
         ComputedFields: never;
         Insert: {
-          allow_follows?: boolean | null;
           avatar_path?: string | null;
           bio?: string | null;
           campus?: Database["public"]["Enums"]["campus"] | null;
-          completed_sales?: number | null;
           created_at?: string | null;
           id?: string | null;
           last_active_at?: never;
-          median_response_minutes?: number | null;
           rating_avg?: number | null;
           rating_count?: number | null;
-          response_rate?: number | null;
           status?: Database["public"]["Enums"]["account_status"] | null;
           username?: string | null;
-          viu_verified_at?: string | null;
         };
         Update: {
-          allow_follows?: boolean | null;
           avatar_path?: string | null;
           bio?: string | null;
           campus?: Database["public"]["Enums"]["campus"] | null;
-          completed_sales?: number | null;
           created_at?: string | null;
           id?: string | null;
           last_active_at?: never;
-          median_response_minutes?: number | null;
           rating_avg?: number | null;
           rating_count?: number | null;
-          response_rate?: number | null;
           status?: Database["public"]["Enums"]["account_status"] | null;
           username?: string | null;
-          viu_verified_at?: string | null;
         };
         Relationships: [];
       };
@@ -1572,7 +1479,6 @@ export type Database = {
       remove_listing: { Args: { p_listing_id: string }; Returns: undefined };
       remove_message: { Args: { p_message_id: string }; Returns: undefined };
       renew_listing: { Args: { p_listing_id: string }; Returns: undefined };
-      undo_item_handoff: { Args: { p_conversation_id: string }; Returns: undefined };
       report_and_block: {
         Args: {
           p_details?: string;
@@ -1598,6 +1504,11 @@ export type Database = {
         };
         Returns: undefined;
       };
+      submit_sale_rating: {
+        Args: { p_conversation_id: string; p_rating: number };
+        Returns: undefined;
+      };
+      undo_item_handoff: { Args: { p_conversation_id: string }; Returns: undefined };
     };
     Enums: {
       account_status: "active" | "suspended" | "banned" | "deleted";
@@ -1655,8 +1566,7 @@ export type Tables<
 
 export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
-    | keyof DefaultSchema["Tables"]
-    | { schema: keyof DatabaseWithoutInternals },
+    keyof DefaultSchema["Tables"] | { schema: keyof DatabaseWithoutInternals },
   TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals;
   }
@@ -1678,8 +1588,7 @@ export type TablesInsert<
 
 export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
-    | keyof DefaultSchema["Tables"]
-    | { schema: keyof DatabaseWithoutInternals },
+    keyof DefaultSchema["Tables"] | { schema: keyof DatabaseWithoutInternals },
   TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals;
   }
@@ -1701,8 +1610,7 @@ export type TablesUpdate<
 
 export type Enums<
   DefaultSchemaEnumNameOrOptions extends
-    | keyof DefaultSchema["Enums"]
-    | { schema: keyof DatabaseWithoutInternals },
+    keyof DefaultSchema["Enums"] | { schema: keyof DatabaseWithoutInternals },
   EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals;
   }
@@ -1716,8 +1624,7 @@ export type Enums<
 
 export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
-    | keyof DefaultSchema["CompositeTypes"]
-    | { schema: keyof DatabaseWithoutInternals },
+    keyof DefaultSchema["CompositeTypes"] | { schema: keyof DatabaseWithoutInternals },
   CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals;
   }

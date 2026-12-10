@@ -95,6 +95,7 @@ the literal into the file that needs it.
 | Brand, selected | `#023b8b` |
 | On brand | `#FFFFFF` |
 | Error | `#DC2626` |
+| Presence: active / today / older | `#16A34A` / `#F59E0B` / `#DC2626`, always with a label |
 
 Spacing is a 4pt grid: 4, 8, 12, 16, 24, 32, 48. If a design needs 18, the
 answer is 16 or 24. Radii: 6, 10, 14, 20, and 999 for a pill.

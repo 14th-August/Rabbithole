@@ -50,9 +50,15 @@ to answer rather than a prop three callers would have to thread.
 | `PhotoPicker` | The photo well. Camera or library, a cap passed in as a prop, cover badge on the first. Holds nothing — the screen owns the array. |
 | `ScreenHeader` | The pinned top header every tab screen wears — the title row, clearing the bell and profile glyphs `(tabs)/_layout.tsx` floats over every screen. Takes an optional `children` for controls beneath the title, the way Discover's filter and search sit under it. |
 | `MessageBox` | One conversation row in the Messages inbox — full width, edge to edge, not a bordered card. Avatar, username and last message on the left; the listing title and date on the right. UI only so far — `onPress` is accepted but unused until a thread screen exists. |
-| `ConversationMenu` | A thread's ⋮ dropdown — see details, see profile, mute, mark sold/received, report — and the report-reason step it swaps to. Presentational; the screen owns every action. |
+| `ActionSheet` | Every options menu: a slide-up sheet with the options in one rounded card and Cancel in its own card beneath (Wireframes 2). Takes the options as data, plus an optional note and error; a second step swaps the options rather than stacking a second Modal. |
+| `ProfileView` | A profile's body (Wireframes 2): avatar with presence dot, username, campus pill, three stats (available items, member since, rating), the bio box, and a sideways row of `ListingCard`s. Presentational; `ProfileSkeleton` is its loading state. |
+| `ProfileSettingsSheet` | The gear's `ActionSheet`: Change password (opens `/change-password`), Sign out, Delete account (with a confirming step). Uses `useAccountActions`. |
+| `NotificationBell` / `ProfileGlyph` | The top-right pair, shared by the tab layout and `HeaderGlyphs`: the brand-blue bell with its live red unread count, and the signed-in user's own avatar (the person glyph when there is no photo). |
+| `HeaderGlyphs` | Floats `NotificationBell` and `ProfileGlyph` on screens pushed above the tabs. |
+| `RatingSheet` / `RatingCard` | Rating the other side of a completed sale, 1-5 stars, final once sent: the slide-up sheet, and the thread's "Rate X" pill that becomes "You rated X ★N". |
+| `ConversationMenu` | A thread's ⋮ options, on `ActionSheet` — see details, see profile, mute, mark sold/received, report — and the report-reason step it swaps to (Cancel there is Back). Presentational; the screen owns every action. |
 | `MediaViewer` | A chat photo or video full screen. Mounts its one video player only while a video is open, so a thread never holds more than one native decoder. |
-| `MessageActionSheet` | The bottom sheet a long-press on your own message opens: Edit (text only), Remove, Cancel; past 15 minutes, only a note and Cancel. Presentational. |
+| `MessageActionSheet` | The `ActionSheet` a long-press on your own message opens: Edit (text only), Remove, Cancel; past 15 minutes, only a note and Cancel. Presentational. |
 | `HandoffBanner` | The thread's "Have you sold / received this item?" strip, and `HandoffStatus`, the notice at the top of the chat. Presentational; the stage comes from `handoffStage` in `lib/utils`. |
 
 ## Closed gap

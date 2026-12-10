@@ -4,7 +4,9 @@
 */
 
 export {
+  changePassword,
   confirmSignUp,
+  deleteAccount,
   isUsernameAvailable,
   resendSignUpCode,
   RESEND_COOLDOWN_SECONDS,

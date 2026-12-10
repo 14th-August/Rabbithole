@@ -195,12 +195,10 @@ select status from public.orders where id = :'oid';
 
 :as_maya;
 select public.confirm_handoff(:'oid');
-\echo '    d. both sides      expect completed, sold+sold_at, completed_sales 11->12'
+\echo '    d. both sides      expect completed, sold+sold_at'
 select status, (completed_at is not null) as has_completed_at from public.orders where id = :'oid';
 select status, (sold_at is not null) as has_sold_at from public.listings
  where id = '20000000-0000-4000-8000-000000000001';
-select username, completed_sales from public.profiles
- where id = '00000000-0000-4000-8000-000000000001';
 rollback;
 
 \echo ''

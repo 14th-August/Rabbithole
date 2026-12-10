@@ -1,7 +1,7 @@
 /*
  * Date: 2026-11-16
  * OverlayProvider: whether a screen currently has a full-screen sheet open.
- * Mounted in src/app/(tabs)/_layout.tsx; read by its own bell and profile glyphs.
+ * Mounted in src/app/_layout.tsx; read by the floating bell and profile glyphs.
 */
 
 import { createContext, useContext, useState, type ReactNode } from "react";

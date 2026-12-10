@@ -288,15 +288,76 @@ export async function getMyListings(
 }
 
 /*
+* Def: getSellerActiveListings
+* Desc: One page of another user's listings for their profile: active only,
+* newest first, through listings_seller_idx like getMyListings. Not
+* getMyListings itself, which is the owner's view and carries drafts, expired
+* and sold rows -- RLS would hide the drafts here anyway, but not the rest.
+* Return: the page, or `[]` with no error when they have nothing for sale.
+*/
+export async function getSellerActiveListings(
+  db: Db,
+  sellerId: string,
+  page = 0,
+): Promise<AsyncResult<ListingFeedPage>> {
+  const from = page * FEED_PAGE_SIZE;
+
+  const { data, error } = await db
+    .from("listing_summaries")
+    .select(LISTING_SUMMARY_COLUMNS)
+    .eq("seller_id", sellerId)
+    .eq("status", "active")
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .range(from, from + FEED_PAGE_SIZE);
+
+  if (error) return fail(toMessage(error));
+
+  const rows = viewRows<ListingSummary>(data);
+  const hasMore = rows.length > FEED_PAGE_SIZE;
+
+  return ok({
+    items: hasMore ? rows.slice(0, FEED_PAGE_SIZE) : rows,
+    hasMore,
+  });
+}
+
+/*
+* Def: countSellerActiveListings
+* Desc: The profile's "N Available Items" -- a head-only count, so no rows
+* cross the wire. Read from `listings`, not the view: the count needs no joins.
+* Return: the count.
+*/
+export async function countSellerActiveListings(
+  db: Db,
+  sellerId: string,
+): Promise<AsyncResult<number>> {
+  const { count, error } = await db
+    .from("listings")
+    .select("id", { count: "exact", head: true })
+    .eq("seller_id", sellerId)
+    .eq("status", "active");
+
+  if (error) return fail(toMessage(error));
+
+  return ok(count ?? 0);
+}
+
+/*
 * Def: renewListing
 * Desc: Calls the renew_listing RPC -- built, reviewed, and never called
 * until now. It only accepts an active or expired listing owned by the
-* caller, bumping it and resetting its 30-day clock in one statement.
+* caller, bumping it and resetting its 30-day clock in one statement. Rate
+* limited server-side: once a day per listing, 20 a day per seller.
 * Return: ok(null) on success.
 */
 export async function renewListing(db: Db, listingId: string): Promise<AsyncResult<null>> {
   const { error } = await db.rpc("renew_listing", { p_listing_id: listingId });
 
+  // The generic rate-limit line says "wait a moment"; here the wait is a day.
+  if (error?.code === "PT429") {
+    return fail("You can renew each listing once a day, and up to 20 a day in total.");
+  }
   if (error) return fail(toMessage(error));
   return ok(null);
 }

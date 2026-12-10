@@ -1,8 +1,8 @@
 /*
  * Date: 2026-10-28
  * Creating, confirming, and ending a session: signUp, signIn, confirmSignUp,
- * resendSignUpCode, signOut, and isUsernameAvailable.
- * Used by the three auth screens.
+ * resendSignUpCode, signOut, isUsernameAvailable, changePassword and deleteAccount.
+ * Used by the three auth screens and the profile screens.
 */
 
 import type { AuthError, Session } from "@supabase/supabase-js";
@@ -30,6 +30,7 @@ const MESSAGES: Record<string, string> = {
   over_email_send_rate_limit: "Too many emails just went out. Wait a minute and try again.",
   over_request_rate_limit: "Too many attempts. Give it a moment and try again.",
   weak_password: "That password is too short. Pick a longer one.",
+  same_password: "That's already your password. Pick a new one.",
   validation_failed: "Check those details and try again.",
   signup_disabled: "New accounts are closed right now.",
   user_banned: "This account has been suspended.",
@@ -226,6 +227,55 @@ export async function signOut(db: Db): Promise<AsyncResult<null>> {
 
   // Drop the stamp with the session, so the next sign-in starts a fresh clock
   // rather than inheriting the previous user's.
+  clearSignInStamp();
+
+  return ok(null);
+}
+
+/*
+* Def: changePassword
+* Desc: Checks the current password by signing in with it (which only
+* refreshes this session), then sets the new one. secure_password_change is
+* off, so GoTrue itself wouldn't ask -- the check is what stops anyone holding
+* an unlocked phone from locking the owner out.
+* Return: ok(null), or a sentence naming which password was the problem.
+*/
+export async function changePassword(
+  db: Db,
+  input: { email: string; currentPassword: string; newPassword: string },
+): Promise<AsyncResult<null>> {
+  const check = await db.auth.signInWithPassword({
+    email: input.email,
+    password: input.currentPassword,
+  });
+  if (check.error) {
+    return fail(
+      check.error.code === "invalid_credentials"
+        ? "Your current password isn't right."
+        : toAuthMessage(check.error),
+    );
+  }
+
+  const { error } = await db.auth.updateUser({ password: input.newPassword });
+
+  if (error) return fail(toAuthMessage(error));
+  return ok(null);
+}
+
+/*
+* Def: deleteAccount
+* Desc: Calls delete_my_account (a soft delete: anonymised, listings down,
+* sign-in banned, sessions ended), then signs out on this device only -- the
+* server has already ended the session, so a global sign-out would fail. The
+* caller removes the avatar file first; only the Storage API can.
+* Return: ok(null) once signed out.
+*/
+export async function deleteAccount(db: Db): Promise<AsyncResult<null>> {
+  const { error } = await db.rpc("delete_my_account");
+
+  if (error) return fail(toMessage(error));
+
+  await db.auth.signOut({ scope: "local" });
   clearSignInStamp();
 
   return ok(null);

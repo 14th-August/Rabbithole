@@ -8,16 +8,16 @@
  * Opened from Uploads' own ListingDetailSheet, via its Edit button.
 */
 
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/Button";
 import { ChipPicker, ChipToggles, type ChipOption } from "@/components/Chips";
 import { Field } from "@/components/Field";
 import { FieldError } from "@/components/FieldError";
+import { HeaderGlyphs } from "@/components/HeaderGlyphs";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { Select, type SelectOption } from "@/components/Select";
 import { useAsync, type AsyncResult } from "@/lib/hooks";
@@ -38,9 +38,6 @@ const TEXT_TERTIARY = "#6B7688";
 
 /** Secondary text. The loading/not-found state's sentence. */
 const TEXT_SECONDARY = "#4C5566";
-
-/** Primary text. The bell and profile glyphs. */
-const TEXT_PRIMARY = "#12161D";
 
 /*
 * Same four options create.tsx declares -- kept here rather than shared,
@@ -355,73 +352,10 @@ export default function Edit() {
   );
 }
 
-/** Matches (tabs)/_layout.tsx's own bell/profile hit slops -- neither may
- *  slop inward, since the two boxes sit flush against each other. */
-const BELL_HIT_SLOP = { top: 8, bottom: 8, left: 8, right: 0 };
-const PROFILE_HIT_SLOP = { top: 8, bottom: 8, left: 0, right: 8 };
-
-/*
-* Def: HeaderGlyphs
-* Desc: The same bell and profile glyphs (tabs)/_layout.tsx floats over every
-* tab -- duplicated here rather than reused, since those two read `useOverlay`,
-* a context scoped to the tab group this route sits outside of, and this
-* screen never has a sheet of its own to step aside for. ScreenHeader already
-* reserves the 88pt these need, so the two line up without any coordination.
-* Return: the two floating glyphs.
-*/
-function HeaderGlyphs() {
-  const router = useRouter();
-  const insets = useSafeAreaInsets();
-
-  return (
-    <>
-      <Pressable
-        onPress={() => Alert.alert("Notifications", "Notifications aren't turned on yet.")}
-        accessibilityRole="button"
-        accessibilityLabel="Notifications"
-        hitSlop={BELL_HIT_SLOP}
-        style={[styles.bell, { top: insets.top + 8 }]}
-      >
-        <Ionicons name="notifications-outline" size={28} color={styles.headerGlyph.color} />
-      </Pressable>
-
-      <Pressable
-        onPress={() => router.push("/profile")}
-        accessibilityRole="button"
-        accessibilityLabel="Your profile"
-        hitSlop={PROFILE_HIT_SLOP}
-        style={[styles.profile, { top: insets.top + 8 }]}
-      >
-        <Ionicons name="person-circle-outline" size={28} color={styles.headerGlyph.color} />
-      </Pressable>
-    </>
-  );
-}
-
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
     // Transparent: the navigator theme paints the page white.
-  },
-  profile: {
-    position: "absolute",
-    right: 16,
-    alignItems: "center",
-    justifyContent: "center",
-    width: 44,
-    height: 44,
-  },
-  bell: {
-    position: "absolute",
-    right: 60,
-    alignItems: "center",
-    justifyContent: "center",
-    width: 44,
-    height: 44,
-  },
-  headerGlyph: {
-    // Read by the `Ionicons` `color` prop, not applied as a style.
-    color: TEXT_PRIMARY,
   },
   state: {
     flex: 1,

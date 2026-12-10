@@ -1,10 +1,10 @@
 /*
  * Date: 2026-12-07
  * useUnreadNotificationCount: the live unread count behind the bell's badge.
- * Used by NotificationsButton in src/app/(tabs)/_layout.tsx.
+ * Used by NotificationBell, on the tabs and on screens pushed above them.
 */
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 import { getUnreadNotificationCount } from "@/lib/queries/notifications";
 import type { Db } from "@/lib/supabase";
@@ -31,6 +31,10 @@ export function useUnreadNotificationCount(
   refreshKey: string,
 ): UnreadNotificationCount {
   const [count, setCount] = useState(0);
+  // More than one bell can be mounted at once (the tabs' under a pushed
+  // profile's), and supabase-js hands a second channel of the same name back
+  // already subscribed -- adding listeners to it throws. One name per bell.
+  const instanceId = useId();
 
   useEffect(() => {
     if (viewerId === null) return;
@@ -49,7 +53,7 @@ export function useUnreadNotificationCount(
     if (viewerId === null) return;
 
     const channel = db
-      .channel(`notifications:${viewerId}`)
+      .channel(`notifications:${viewerId}:${instanceId}`)
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${viewerId}` },
@@ -69,7 +73,7 @@ export function useUnreadNotificationCount(
     return () => {
       db.removeChannel(channel);
     };
-  }, [db, viewerId]);
+  }, [db, viewerId, instanceId]);
 
   return { count: viewerId === null ? 0 : count, clear: () => setCount(0) };
 }

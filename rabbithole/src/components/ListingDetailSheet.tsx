@@ -64,6 +64,9 @@ export interface ListingDetailSheetProps {
   /** Omitted by the conversation screen -- the viewer is already in the
    *  thread -- and the button does not render. */
   onMessageSeller?: () => void;
+
+  /** Opens the seller's profile. Omitted, the seller row is plain text. */
+  onSeeSeller?: () => void;
   isSendingMessage?: boolean;
   messageError?: string | null;
 
@@ -97,6 +100,7 @@ export function ListingDetailSheet({
   viewerId,
   onDismiss,
   onMessageSeller,
+  onSeeSeller,
   isSendingMessage = false,
   messageError = null,
   onEdit,
@@ -156,10 +160,31 @@ export function ListingDetailSheet({
               <ImageGallery imageUrls={imageUrls} />
 
               <View style={styles.sellerRow}>
-                <SellerAvatar url={sellerAvatarUrl} username={detail.seller.username} />
-                <Text numberOfLines={1} style={styles.sellerUsername}>
-                  {detail.seller.username}
-                </Text>
+                {/* The avatar and name together are the target -- a bigger
+                    one than the name alone, and the price stays out of it. */}
+                <Pressable
+                  onPress={onSeeSeller}
+                  disabled={onSeeSeller === undefined}
+                  accessibilityRole={onSeeSeller !== undefined ? "link" : undefined}
+                  accessibilityLabel={
+                    onSeeSeller !== undefined
+                      ? `View ${detail.seller.username}'s profile`
+                      : detail.seller.username
+                  }
+                  style={styles.seller}
+                >
+                  <SellerAvatar url={sellerAvatarUrl} username={detail.seller.username} />
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.sellerUsername, onSeeSeller !== undefined ? styles.sellerLink : null]}
+                  >
+                    {detail.seller.username}
+                  </Text>
+                  {/* Says "this opens something" without leaning on colour. */}
+                  {onSeeSeller !== undefined ? (
+                    <Ionicons name="chevron-forward" size={16} color={styles.sellerLink.color} />
+                  ) : null}
+                </Pressable>
                 <Text style={styles.price}>{formatPrice(detail.price_cents)}</Text>
               </View>
             </>
@@ -387,7 +412,8 @@ const styles = StyleSheet.create({
     marginHorizontal: 20,
     maxHeight: "80%",
     borderRadius: 20,
-    borderWidth: 1,
+    // A hairline: one physical pixel, the thinnest outline the screen draws.
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: BRAND_SELECTED,
     overflow: "hidden",
     backgroundColor: SURFACE_CARD,
@@ -492,8 +518,19 @@ const styles = StyleSheet.create({
     fontFamily: "Figtree_600SemiBold",
     color: TEXT_SECONDARY,
   },
-  sellerUsername: {
+  seller: {
     flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    // The 44pt floor; the 32pt avatar sets the row's visual height.
+    minHeight: 44,
+  },
+  sellerLink: {
+    color: BRAND_SELECTED,
+  },
+  sellerUsername: {
+    flexShrink: 1,
     fontSize: 15,
     lineHeight: 20,
     fontFamily: "Figtree_500Medium",
