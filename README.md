@@ -45,14 +45,6 @@ flowchart TB
 
 That buys a great deal of speed — no server to write, deploy, version, or keep in sync — at the cost of pushing all authorization into SQL, where it is harder to unit test. It holds exactly as long as no operation needs a secret or a third party.
 
-## Database Design
-
-ER diagram of the backend database tables and their relations:
-
-<img width="1083" height="647" alt="Rabbithole ER diagram" src="https://github.com/user-attachments/assets/8b8221ee-3504-40f2-82f4-5cfa13c56cbc" />
-
-The schema is implemented across seven migrations in `rabbithole/supabase/migrations/` — tables and enums, indexes, triggers, RLS policies, views, storage buckets, and the VIU email gate.
-
 ## Getting Started
 
 **Requirements:** Node.js 22.13+ and an iOS simulator, Android emulator, or the [Expo Go](https://expo.dev/go) app.
