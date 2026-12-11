@@ -31,7 +31,7 @@ import {
  *  `search_vector` is a generated tsvector no type carries and the largest
  *  column on the row. */
 const LISTING_COLUMNS =
-  "id, seller_id, category_id, default_meetup_spot_id, title, description, " +
+  "id, seller_id, category_id, title, description, " +
   "price_cents, condition, status, pickup_hint, campus, is_negotiable, " +
   "accepts_cash, accepts_etransfer, created_at, bumped_at, expires_at, " +
   "updated_at, sold_at";
@@ -43,7 +43,7 @@ const LISTING_SUMMARY_COLUMNS =
   "id, seller_id, category_id, title, description, price_cents, condition, " +
   "status, campus, pickup_hint, is_negotiable, accepts_cash, accepts_etransfer, " +
   "bumped_at, expires_at, created_at, updated_at, sold_at, seller, " +
-  "meetup_spot, primary_image, image_count, is_saved";
+  "primary_image, image_count, is_saved";
 
 /** Listings per page: two columns of ten. getListingFeed asks for one more
  *  row than this to learn whether a next page exists. */

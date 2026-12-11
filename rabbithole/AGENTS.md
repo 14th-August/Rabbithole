@@ -53,9 +53,10 @@ time.
 - **The signed-in app** is five tabs. Discover (`(tabs)/index.tsx`) is the
   browse feed, Create posts a listing, and `profile.tsx` shows your own fields
   and a sign-out button. Messages, Saved and Uploads are still placeholders.
-- **The database is complete and untouched** — 16 public tables, RLS, triggers,
-  views. The schema describes the whole marketplace even though the app no
-  longer does. `src/types/database.ts` is generated from it and in sync.
+- **The database** — 13 public tables, RLS, triggers, views; `supabase/SCHEMA.md`
+  is the map. Orders, meetup spots and secondary categories were dropped on
+  2026-12-11 as unused; `user_devices` stays for push notifications.
+  `src/types/database.ts` is generated from it and in sync.
 - **Kept but unused** — `formatRating` and `formatRelativeTime` in
   `lib/utils/format.ts`, and the save/unsave queries still only in git history
   at `9180fd2^`. The feed card shows neither a seller nor an age, and the heart

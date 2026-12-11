@@ -1,6 +1,6 @@
 /*
  * Date: 2026-10-18
- * Listing types: Listing, Category, ListingImage, MeetupSpot, SavedListing,
+ * Listing types: Listing, Category, ListingImage, SavedListing,
  * and the composed ListingSummary (feed) and ListingDetail (detail screen).
  * Used by Discover, Saved and create.tsx.
 */
@@ -11,9 +11,8 @@ import type { Campus, ProfilePreview } from "./profile";
  *  filter UI, badge colours and the CHECK constraint all agree. */
 export type ListingCondition = "new" | "like_new" | "good" | "fair" | "poor";
 
-/** Lifecycle of a listing. `reserved` has an automatic writer: accepting an
- *  order sets it, cancelling or expiring puts it back to `active`. `expired`
- *  is not terminal -- `renew_listing()` brings it back. */
+/** Lifecycle of a listing. `sold` is set when both sides of a thread confirm
+ *  the handoff. `expired` is not terminal -- `renew_listing()` brings it back. */
 export type ListingStatus =
   | "draft"
   | "active"
@@ -24,24 +23,9 @@ export type ListingStatus =
 
 /**
  * How a seller will take payment. Off-platform in v1 — the app never touches
- * money, it only records what the two people agreed to use.
+ * money. The listing form's chips; stored as `accepts_cash` / `accepts_etransfer`.
  */
 export type PaymentMethod = "cash" | "etransfer";
-
-/**
- * An administered, safe, public place to hand an item over.
- *
- * Curated rather than free text because the whole safety value is in the place
- * being somewhere other people are. Retired spots keep `is_active: false` rather
- * than being deleted, because past orders still point at them.
- */
-export interface MeetupSpot {
-  id: string;
-  campus: Campus;
-  name: string;
-  description: string | null;
-  is_active: boolean;
-}
 
 /** A node in the category tree. `parent_category_id === null` marks a top level. */
 export interface Category {
@@ -88,9 +72,6 @@ export interface Listing {
   /** The primary category, and the one the Discover drill-down filters on. */
   category_id: string;
 
-  /** Optional, and must be an active spot on the same `campus`. */
-  default_meetup_spot_id: string | null;
-
   title: string;
   description: string;
 
@@ -104,10 +85,7 @@ export interface Listing {
   condition: ListingCondition;
   status: ListingStatus;
 
-  /**
-   * Free text like "Bldg 300 lobby". Distinct from `default_meetup_spot_id`: the
-   * spot is where a handoff gets booked, the hint is what the seller adds on top.
-   */
+  /** Free text like "Bldg 300 lobby". */
   pickup_hint: string | null;
 
   /**
@@ -161,17 +139,8 @@ export interface SavedListing {
 /** What a feed card needs, and nothing more -- a forward declaration of a
  *  Postgres view. Every field beyond the base row is a join or aggregate the
  *  feed query pays for, so this doubles as Discover's cost sheet. */
-export interface ListingSummary extends Omit<Listing, "default_meetup_spot_id"> {
+export interface ListingSummary extends Listing {
   seller: ProfilePreview;
-
-  /**
-   * The resolved spot, not its id — which is why `default_meetup_spot_id` is
-   * omitted above. Pickup feasibility is a first-class signal: a buyer needs to
-   * know a couch is on another campus before messaging, and an id cannot say so.
-   *
-   * `null` for the many listings with no spot set.
-   */
-  meetup_spot: Pick<MeetupSpot, "id" | "name"> | null;
 
   /** The `position: 0` image, or `null` for listings with no photos at all. */
   primary_image: ListingImage | null;
@@ -184,19 +153,9 @@ export interface ListingSummary extends Omit<Listing, "default_meetup_spot_id"> 
 /** Everything the listing detail overlay renders -- a forward declaration of
  *  the `listing_detail` view, the same relationship `ListingSummary` has to
  *  `listing_summaries`. */
-export interface ListingDetail extends Omit<Listing, "default_meetup_spot_id"> {
+export interface ListingDetail extends Listing {
   seller: ProfilePreview;
   category: Category;
-
-  /**
-   * The resolved spot, not its id -- `default_meetup_spot_id` is omitted
-   * above for the same reason `ListingSummary` omits it. The full shape,
-   * not `ListingSummary`'s `Pick<id, name>`: the detail overlay shows the
-   * spot's `description` too, which the feed card never does.
-   *
-   * `null` for the many listings with no spot set.
-   */
-  meetup_spot: MeetupSpot | null;
 
   /** Every photo, ordered by `position` ascending. Empty array for a
    *  listing with no photos. */

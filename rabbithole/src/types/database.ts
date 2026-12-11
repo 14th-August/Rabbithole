@@ -277,51 +277,6 @@ export type Database = {
           },
         ];
       };
-      listing_categories: {
-        Row: {
-          category_id: string;
-          listing_id: string;
-        };
-        ComputedFields: never;
-        Insert: {
-          category_id: string;
-          listing_id: string;
-        };
-        Update: {
-          category_id?: string;
-          listing_id?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "listing_categories_category_id_fkey";
-            columns: ["category_id"];
-            isOneToOne: false;
-            referencedRelation: "categories";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "listing_categories_listing_id_fkey";
-            columns: ["listing_id"];
-            isOneToOne: false;
-            referencedRelation: "listing_detail";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "listing_categories_listing_id_fkey";
-            columns: ["listing_id"];
-            isOneToOne: false;
-            referencedRelation: "listing_summaries";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "listing_categories_listing_id_fkey";
-            columns: ["listing_id"];
-            isOneToOne: false;
-            referencedRelation: "listings";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
       listing_images: {
         Row: {
           height: number | null;
@@ -381,7 +336,6 @@ export type Database = {
           category_id: string;
           condition: Database["public"]["Enums"]["listing_condition"];
           created_at: string;
-          default_meetup_spot_id: string | null;
           description: string;
           expires_at: string;
           id: string;
@@ -404,7 +358,6 @@ export type Database = {
           category_id: string;
           condition: Database["public"]["Enums"]["listing_condition"];
           created_at?: string;
-          default_meetup_spot_id?: string | null;
           description?: string;
           expires_at?: string;
           id?: string;
@@ -426,7 +379,6 @@ export type Database = {
           category_id?: string;
           condition?: Database["public"]["Enums"]["listing_condition"];
           created_at?: string;
-          default_meetup_spot_id?: string | null;
           description?: string;
           expires_at?: string;
           id?: string;
@@ -446,13 +398,6 @@ export type Database = {
             columns: ["category_id"];
             isOneToOne: false;
             referencedRelation: "categories";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "listings_default_meetup_spot_id_fkey";
-            columns: ["default_meetup_spot_id"];
-            isOneToOne: false;
-            referencedRelation: "meetup_spots";
             referencedColumns: ["id"];
           },
           {
@@ -477,31 +422,6 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
-      };
-      meetup_spots: {
-        Row: {
-          campus: Database["public"]["Enums"]["campus"];
-          description: string | null;
-          id: string;
-          is_active: boolean;
-          name: string;
-        };
-        ComputedFields: never;
-        Insert: {
-          campus: Database["public"]["Enums"]["campus"];
-          description?: string | null;
-          id?: string;
-          is_active?: boolean;
-          name: string;
-        };
-        Update: {
-          campus?: Database["public"]["Enums"]["campus"];
-          description?: string | null;
-          id?: string;
-          is_active?: boolean;
-          name?: string;
-        };
-        Relationships: [];
       };
       message_media_cleanup: {
         Row: {
@@ -754,135 +674,6 @@ export type Database = {
           },
         ];
       };
-      orders: {
-        Row: {
-          accepted_at: string | null;
-          amount_cents: number;
-          buyer_confirmed_at: string | null;
-          buyer_id: string;
-          cancelled_at: string | null;
-          completed_at: string | null;
-          created_at: string;
-          id: string;
-          listing_id: string;
-          meetup_at: string | null;
-          meetup_confirmed_at: string | null;
-          meetup_spot_id: string | null;
-          payment_method: Database["public"]["Enums"]["payment_method"];
-          seller_confirmed_at: string | null;
-          seller_id: string;
-          status: Database["public"]["Enums"]["order_status"];
-        };
-        ComputedFields: never;
-        Insert: {
-          accepted_at?: string | null;
-          amount_cents: number;
-          buyer_confirmed_at?: string | null;
-          buyer_id: string;
-          cancelled_at?: string | null;
-          completed_at?: string | null;
-          created_at?: string;
-          id?: string;
-          listing_id: string;
-          meetup_at?: string | null;
-          meetup_confirmed_at?: string | null;
-          meetup_spot_id?: string | null;
-          payment_method: Database["public"]["Enums"]["payment_method"];
-          seller_confirmed_at?: string | null;
-          seller_id: string;
-          status?: Database["public"]["Enums"]["order_status"];
-        };
-        Update: {
-          accepted_at?: string | null;
-          amount_cents?: number;
-          buyer_confirmed_at?: string | null;
-          buyer_id?: string;
-          cancelled_at?: string | null;
-          completed_at?: string | null;
-          created_at?: string;
-          id?: string;
-          listing_id?: string;
-          meetup_at?: string | null;
-          meetup_confirmed_at?: string | null;
-          meetup_spot_id?: string | null;
-          payment_method?: Database["public"]["Enums"]["payment_method"];
-          seller_confirmed_at?: string | null;
-          seller_id?: string;
-          status?: Database["public"]["Enums"]["order_status"];
-        };
-        Relationships: [
-          {
-            foreignKeyName: "orders_buyer_id_fkey";
-            columns: ["buyer_id"];
-            isOneToOne: false;
-            referencedRelation: "my_profile";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "orders_buyer_id_fkey";
-            columns: ["buyer_id"];
-            isOneToOne: false;
-            referencedRelation: "profiles";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "orders_buyer_id_fkey";
-            columns: ["buyer_id"];
-            isOneToOne: false;
-            referencedRelation: "public_profiles";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "orders_listing_id_fkey";
-            columns: ["listing_id"];
-            isOneToOne: false;
-            referencedRelation: "listing_detail";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "orders_listing_id_fkey";
-            columns: ["listing_id"];
-            isOneToOne: false;
-            referencedRelation: "listing_summaries";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "orders_listing_id_fkey";
-            columns: ["listing_id"];
-            isOneToOne: false;
-            referencedRelation: "listings";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "orders_meetup_spot_id_fkey";
-            columns: ["meetup_spot_id"];
-            isOneToOne: false;
-            referencedRelation: "meetup_spots";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "orders_seller_id_fkey";
-            columns: ["seller_id"];
-            isOneToOne: false;
-            referencedRelation: "my_profile";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "orders_seller_id_fkey";
-            columns: ["seller_id"];
-            isOneToOne: false;
-            referencedRelation: "profiles";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "orders_seller_id_fkey";
-            columns: ["seller_id"];
-            isOneToOne: false;
-            referencedRelation: "public_profiles";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
       profiles: {
         Row: {
           avatar_path: string | null;
@@ -953,7 +744,6 @@ export type Database = {
           conversation_id: string | null;
           created_at: string;
           id: string;
-          order_id: string | null;
           rating: number;
           reviewee_id: string;
           reviewer_id: string;
@@ -964,7 +754,6 @@ export type Database = {
           conversation_id?: string | null;
           created_at?: string;
           id?: string;
-          order_id?: string | null;
           rating: number;
           reviewee_id: string;
           reviewer_id: string;
@@ -974,7 +763,6 @@ export type Database = {
           conversation_id?: string | null;
           created_at?: string;
           id?: string;
-          order_id?: string | null;
           rating?: number;
           reviewee_id?: string;
           reviewer_id?: string;
@@ -992,13 +780,6 @@ export type Database = {
             columns: ["conversation_id"];
             isOneToOne: false;
             referencedRelation: "conversations";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "reviews_order_id_fkey";
-            columns: ["order_id"];
-            isOneToOne: false;
-            referencedRelation: "orders";
             referencedColumns: ["id"];
           },
           {
@@ -1258,7 +1039,6 @@ export type Database = {
           images: Json | null;
           is_negotiable: boolean;
           is_saved: boolean | null;
-          meetup_spot: Json | null;
           pickup_hint: string | null;
           price_cents: number;
           seller: Json | null;
@@ -1315,7 +1095,6 @@ export type Database = {
           image_count: number | null;
           is_negotiable: boolean;
           is_saved: boolean | null;
-          meetup_spot: Json | null;
           pickup_hint: string | null;
           price_cents: number;
           primary_image: Json | null;
@@ -1462,21 +1241,12 @@ export type Database = {
       };
     };
     Functions: {
-      accept_order: {
-        Args: { p_meetup_at?: string; p_meetup_spot_id?: string; p_order_id: string };
-        Returns: undefined;
-      };
       before_user_created_viu_gate: { Args: { event: Json }; Returns: Json };
       begin_password_reset: { Args: Record<PropertyKey, never>; Returns: undefined };
-      cancel_order: { Args: { p_order_id: string }; Returns: undefined };
-      confirm_handoff: { Args: { p_order_id: string }; Returns: undefined };
       confirm_item_handoff: { Args: { p_conversation_id: string }; Returns: undefined };
-      confirm_meetup: { Args: { p_order_id: string }; Returns: undefined };
-      decline_order: { Args: { p_order_id: string }; Returns: undefined };
       delete_my_account: { Args: Record<PropertyKey, never>; Returns: undefined };
       edit_message: { Args: { p_body: string; p_message_id: string }; Returns: undefined };
       expire_stale_listings: { Args: Record<PropertyKey, never>; Returns: number };
-      expire_stale_orders: { Args: { p_after?: string }; Returns: number };
       generate_username: { Args: Record<PropertyKey, never>; Returns: string };
       is_account_active: { Args: { p_user: string }; Returns: boolean };
       is_blocked_between: { Args: { p_one: string; p_other: string }; Returns: boolean };
@@ -1497,13 +1267,6 @@ export type Database = {
           p_user_id: string;
         };
         Returns: undefined;
-      };
-      request_order: {
-        Args: {
-          p_listing_id: string;
-          p_payment_method: Database["public"]["Enums"]["payment_method"];
-        };
-        Returns: string;
       };
       set_listing_images: { Args: { p_images: Json; p_listing_id: string }; Returns: string[] };
       submit_report: {
@@ -1529,8 +1292,6 @@ export type Database = {
       listing_status: "draft" | "active" | "reserved" | "sold" | "removed" | "expired";
       message_media_kind: "image" | "video";
       notification_kind: "message" | "user_blocked" | "account_review" | "handoff_confirmed";
-      order_status: "requested" | "accepted" | "completed" | "declined" | "cancelled" | "expired";
-      payment_method: "cash" | "etransfer";
       report_reason:
         | "prohibited_item"
         | "academic_dishonesty"
@@ -1660,8 +1421,6 @@ export const Constants = {
       listing_status: ["draft", "active", "reserved", "sold", "removed", "expired"],
       message_media_kind: ["image", "video"],
       notification_kind: ["message", "user_blocked", "account_review", "handoff_confirmed"],
-      order_status: ["requested", "accepted", "completed", "declined", "cancelled", "expired"],
-      payment_method: ["cash", "etransfer"],
       report_reason: [
         "prohibited_item",
         "academic_dishonesty",

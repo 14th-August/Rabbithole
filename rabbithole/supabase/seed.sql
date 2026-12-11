@@ -6,7 +6,7 @@
 -- src/mocks/README.md: "Fixtures exist to be awkward. Tidy data hides the
 -- layout work." The same applies here — this seed deliberately carries a free
 -- item, a photoless listing, a null pickup hint, a three-line title, a draft, a
--- reserved item with a live order, a sold item with a completed order, a
+-- reserved item, a sold item with order-era reviews, a
 -- seller with no reviews and no avatar, a listing on a distant campus, a
 -- listing about to expire, and an empty conversation thread. If a query breaks
 -- on one of these, the query is wrong, not the seed.
@@ -166,24 +166,6 @@ update public.profiles set
 where id = '00000000-0000-4000-8000-000000000005';
 
 -- ---------------------------------------------------------------------------
--- Campuses and meetup spots
--- ---------------------------------------------------------------------------
-
--- The seven ACTIVE spots are reference data and ship in the migration
--- 20261003090100_reference_data.sql, because a hosted database needs them and
--- never runs this file. Parksville–Qualicum has exactly one spot and no
--- listings at all — the "quiet campus" case the empty state has to handle
--- without reading as an error.
---
--- Only the retired spot belongs here: it is a fixture, not reference data. It
--- exists so one completed order points at a place that no longer appears in
--- any picker, which is the case that proves spots are deactivated rather than
--- deleted.
-insert into public.meetup_spots (id, campus, name, description, is_active) values
-  ('50000000-0000-4000-8000-000000000008', 'nanaimo', 'Bldg 250 side entrance',
-   'Closed for renovation.', false);
-
--- ---------------------------------------------------------------------------
 -- Categories
 -- ---------------------------------------------------------------------------
 
@@ -205,14 +187,13 @@ insert into public.meetup_spots (id, campus, name, description, is_active) value
 -- listing would share one bump time and the feed's sort order would be
 -- meaningless on a fresh reset.
 insert into public.listings
-  (id, seller_id, category_id, default_meetup_spot_id, title, description,
+  (id, seller_id, category_id, title, description,
    price_cents, condition, status, pickup_hint, campus,
    is_negotiable, accepts_cash, accepts_etransfer,
    bumped_at, expires_at, created_at, sold_at)
 values
   ('20000000-0000-4000-8000-000000000001',
    '00000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001',
-   '50000000-0000-4000-8000-000000000001',
    'Campbell Biology, 12th Edition',
    'Used for BIOL 121/122. Binding is solid, no loose pages. Some highlighting in the first four chapters, nothing after that. Access code is expired — buy it for the text, not the online component.',
    6500, 'good', 'active', 'Nanaimo campus — Bldg 356 (Library) main entrance', 'nanaimo',
@@ -221,7 +202,6 @@ values
 
   ('20000000-0000-4000-8000-000000000002',
    '00000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001',
-   '50000000-0000-4000-8000-000000000003',
    'Calculus: Early Transcendentals (Stewart, 9e)',
    'Barely opened — I dropped MATH 121 three weeks in. No writing anywhere. Comes with the solutions manual.',
    8000, 'like_new', 'active', 'Bldg 300 lobby, weekday afternoons', 'nanaimo',
@@ -231,19 +211,16 @@ values
   -- Expires in two days. Exercises the expiry reminder and the "renew" affordance.
   ('20000000-0000-4000-8000-000000000003',
    '00000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000002',
-   '50000000-0000-4000-8000-000000000001',
    'TI-84 Plus CE graphing calculator',
    'Works perfectly, batteries included. Small scuff on the back case. Charging cable included.',
    7000, 'good', 'active', 'Nanaimo campus — Bldg 356 (Library) main entrance', 'nanaimo',
    false, true, true,
    now() - interval '6 days', now() + interval '2 days', now() - interval '6 days', null),
 
-  -- Reserved, because an accepted order is holding it. Card shows a badge and
-  -- suppresses the primary action. No meetup spot: it is too heavy to carry to
-  -- one, which is the pickup-feasibility case.
+  -- Reserved: the seller is holding it. Card shows a badge and suppresses the
+  -- primary action. Too heavy to carry far, which is the pickup-feasibility case.
   ('20000000-0000-4000-8000-000000000004',
    '00000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000003',
-   null,
    'Mini fridge, 1.7 cu ft',
    'Lived under my desk in residence for two years. Cools fine, the door seal is a bit tired. Heavy — bring a friend or a car.',
    4500, 'fair', 'reserved', 'VIU Residence — Bldg 400 parking lot', 'nanaimo',
@@ -253,7 +230,6 @@ values
   -- price_cents 0 is a real, valid price. Must render "Free", never "$0.00".
   ('20000000-0000-4000-8000-000000000005',
    '00000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000003',
-   null,
    'Desk lamp — free to a good home',
    'Works. Bulb included. I just don''t have room for it.',
    0, 'good', 'active', 'Bldg 305, any evening', 'cowichan',
@@ -265,18 +241,16 @@ values
   -- title allows 200.
   ('20000000-0000-4000-8000-000000000006',
    '00000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000001',
-   '50000000-0000-4000-8000-000000000005',
    'Nursing 2nd Year Bundle — Med-Surg, Pharmacology, Health Assessment and Clinical Skills textbooks, all required editions for the 2026/27 VIU BSN program',
    E'Selling the complete second-year set together because splitting it isn''t worth the hassle. Every book is the edition on the current syllabus, so nothing here is about to be replaced.\n\nMed-Surg and Pharmacology are in the best shape — light highlighting, no bent covers. Health Assessment has a coffee ring on the back cover and some dog-eared pages in the cardiac chapters. Clinical Skills has my notes pencilled in the margins throughout; some people find that useful and some hate it, so factor that in.\n\nBought new for just over $700. Firm on the price for the full set, but I''ll listen to reasonable offers if you''re taking all four today. I can meet most weekday afternoons on the Cowichan campus.',
    22000, 'good', 'active', 'Cowichan campus — main lobby', 'cowichan',
    true, true, true,
    now() - interval '5 days', now() + interval '25 days', now() - interval '5 days', null),
 
-  -- Sold, with sold_at set and a completed order behind it. Should not appear
-  -- in the feed, and IS the thing that makes two reviews legal further down.
+  -- Sold, with sold_at set. Should not appear in the feed; the two reviews
+  -- further down are its buyer and seller rating each other.
   ('20000000-0000-4000-8000-000000000007',
    '00000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001',
-   '50000000-0000-4000-8000-000000000003',
    'Organic Chemistry (Klein, 4th Edition)',
    'Standard CHEM 231 text. Good condition, a few sticky tabs left in.',
    5500, 'good', 'sold', 'Bldg 300 lobby', 'nanaimo',
@@ -284,11 +258,10 @@ values
    now() - interval '21 days', now() + interval '9 days', now() - interval '21 days',
    now() - interval '14 days'),
 
-  -- No images, no pickup hint, no meetup spot, and on a campus the current
-  -- user is not at. Four independent null-or-distant paths in one card.
+  -- No images, no pickup hint, and on a campus the current user is not at.
+  -- Three independent null-or-distant paths in one card.
   ('20000000-0000-4000-8000-000000000008',
    '00000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000001',
-   null,
    'PSYC 111 full lecture notes (printed)',
    'Complete set from last semester, hole-punched and organised by week. Got an A- if that means anything.',
    1000, 'good', 'active', null, 'cowichan',
@@ -299,7 +272,6 @@ values
   -- long-ish title, and carries an open purchase request.
   ('20000000-0000-4000-8000-000000000009',
    '00000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000004',
-   '50000000-0000-4000-8000-000000000004',
    'Kona Rove commuter bike, 54cm',
    'Solid campus-to-downtown bike. New chain and cassette this spring. Frame has the usual chips. Rides great, I''m just leaving the island.',
    45000, 'fair', 'active', 'Nanaimo campus — bike racks by Bldg 250', 'nanaimo',
@@ -309,7 +281,6 @@ values
   -- The current user's unfinished listing. Visible only to them.
   ('20000000-0000-4000-8000-000000000010',
    '00000000-0000-4000-8000-000000000005', '10000000-0000-4000-8000-000000000005',
-   null,
    'Chem lab kit', '',
    3000, 'good', 'draft', null, 'nanaimo',
    false, true, false,
@@ -319,7 +290,6 @@ values
   -- conversation, which is what exercises counterparty resolution.
   ('20000000-0000-4000-8000-000000000011',
    '00000000-0000-4000-8000-000000000005', '10000000-0000-4000-8000-000000000005',
-   '50000000-0000-4000-8000-000000000002',
    'Lab coat + safety goggles, size M',
    'Required for CHEM 140. Washed, no burns or stains.',
    2000, 'like_new', 'active', 'Bldg 370, before or after lab', 'nanaimo',
@@ -331,7 +301,6 @@ values
   -- else in this seed.
   ('20000000-0000-4000-8000-000000000012',
    '00000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000003',
-   '50000000-0000-4000-8000-000000000006',
    'Monitor riser, solid oak',
    'Bought it last month, doesn''t fit my new desk. Basically new.',
    2500, 'like_new', 'active', 'Bldg 356, most mornings', 'powell_river',
@@ -342,19 +311,11 @@ values
   -- feed must not show it.
   ('20000000-0000-4000-8000-000000000013',
    '00000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000002',
-   '50000000-0000-4000-8000-000000000003',
    'Logitech wireless mouse',
    'Spare mouse, works fine. Receiver included.',
    1500, 'good', 'expired', null, 'nanaimo',
    false, true, false,
    now() - interval '45 days', now() - interval '15 days', now() - interval '45 days', null);
-
--- Secondary categories. Capped at three per listing by trigger, and never the
--- primary one.
-insert into public.listing_categories (listing_id, category_id) values
-  ('20000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000005'),
-  ('20000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000002'),
-  ('20000000-0000-4000-8000-000000000011', '10000000-0000-4000-8000-000000000006');
 
 -- ---------------------------------------------------------------------------
 -- Listing images
@@ -407,80 +368,21 @@ insert into public.blocks (blocker_id, blocked_id) values
   ('00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000003');
 
 -- ---------------------------------------------------------------------------
--- Orders
--- ---------------------------------------------------------------------------
-
--- Inserted directly rather than through request_order() and friends, because
--- those functions read auth.uid() and the seed has no session. The rows below
--- are exactly what that sequence of calls would have produced — if a
--- constraint here rejects one, the function would have produced an illegal
--- order too, which is the useful part.
-insert into public.orders
-  (id, listing_id, buyer_id, seller_id, meetup_spot_id, amount_cents, payment_method,
-   status, meetup_at, meetup_confirmed_at, buyer_confirmed_at, seller_confirmed_at,
-   created_at, accepted_at, completed_at, cancelled_at)
-values
-  -- Completed. The only thing in this seed that makes a review legal.
-  ('70000000-0000-4000-8000-000000000001',
-   '20000000-0000-4000-8000-000000000007',
-   '00000000-0000-4000-8000-000000000005', '00000000-0000-4000-8000-000000000002',
-   -- A spot that has since been retired. An order outlives the place it
-   -- happened at, which is why meetup_spots rows are deactivated, not deleted.
-   '50000000-0000-4000-8000-000000000008', 5500, 'cash',
-   'completed',
-   now() - interval '14 days', now() - interval '15 days',
-   now() - interval '14 days', now() - interval '14 days',
-   now() - interval '18 days', now() - interval '16 days',
-   now() - interval '14 days', null),
-
-  -- Accepted and holding listing 4 at `reserved`. Meetup proposed, not yet
-  -- confirmed by the buyer — the state the Orders screen has to render most
-  -- carefully, because it is waiting on the person looking at it.
-  ('70000000-0000-4000-8000-000000000002',
-   '20000000-0000-4000-8000-000000000004',
-   '00000000-0000-4000-8000-000000000005', '00000000-0000-4000-8000-000000000004',
-   '50000000-0000-4000-8000-000000000004', 4500, 'cash',
-   'accepted',
-   now() + interval '2 days', null, null, null,
-   now() - interval '2 days', now() - interval '1 day', null, null),
-
-  -- Open request on the most expensive item, paying by e-Transfer. The seller
-  -- has not answered yet.
-  ('70000000-0000-4000-8000-000000000003',
-   '20000000-0000-4000-8000-000000000009',
-   '00000000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000004',
-   null, 45000, 'etransfer',
-   'requested',
-   null, null, null, null,
-   now() - interval '6 hours', null, null, null),
-
-  -- Declined, so the buyer's Orders screen has a dead row in it. Nothing in
-  -- the UI should treat this as an error state.
-  ('70000000-0000-4000-8000-000000000004',
-   '20000000-0000-4000-8000-000000000001',
-   '00000000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000001',
-   null, 6500, 'cash',
-   'declined',
-   null, null, null, null,
-   now() - interval '10 days', null, null, now() - interval '9 days');
-
--- ---------------------------------------------------------------------------
 -- Reviews
 -- ---------------------------------------------------------------------------
 
--- Both sides of the one completed order. The buyer writes a full review; the
--- seller leaves stars only, which is legal and must render without an empty
--- quotation block.
+-- Both sides of one sale from before ratings moved into the thread, so they
+-- carry no conversation_id -- the case an order-era review is in. The buyer
+-- writes a full review; the seller leaves stars only, which is legal and must
+-- render without an empty quotation block.
 --
 -- These fire refresh_profile_rating(), which recomputes rating_sum and
 -- rating_count from this table — so the historical totals below must come
 -- after them, not before.
-insert into public.reviews (order_id, reviewer_id, reviewee_id, rating, body, created_at) values
-  ('70000000-0000-4000-8000-000000000001',
-   '00000000-0000-4000-8000-000000000005', '00000000-0000-4000-8000-000000000002',
+insert into public.reviews (reviewer_id, reviewee_id, rating, body, created_at) values
+  ('00000000-0000-4000-8000-000000000005', '00000000-0000-4000-8000-000000000002',
    5, 'Met right on time, book was exactly as described.', now() - interval '13 days'),
-  ('70000000-0000-4000-8000-000000000001',
-   '00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000005',
+  ('00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000005',
    5, null, now() - interval '13 days');
 
 -- ---------------------------------------------------------------------------

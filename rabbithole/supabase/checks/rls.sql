@@ -1,6 +1,6 @@
 -- Negative authorization checks: proof that the policies DENY.
 --
--- Owns: evidence that RLS, column grants and the order state machine refuse
+-- Owns: evidence that RLS, column grants and the server's functions refuse
 --   what they are supposed to refuse.
 -- Does not own: that the happy path works. Any screen demonstrates that. A
 --   policy that never denies has not been tested, and that is the whole point
@@ -19,8 +19,8 @@
 --
 -- HOW TO READ IT: every section states its expected result in the heading.
 -- Sections that expect an ERROR print theirs at the end of the run, because
--- psql reports errors on stderr — count them: there should be exactly ELEVEN,
--- from sections 3, 6, 7, 10, 11, 12, 14, 16, 19, 20 and 22.
+-- psql reports errors on stderr — count them: there should be exactly EIGHT,
+-- from sections 3, 6, 7, 14, 16, 19, 20 and 22.
 --
 -- Fewer than eleven is a policy that stopped denying, which is the failure this
 -- file exists to catch. More than eleven is a policy denying something it
@@ -123,41 +123,10 @@ select username, (last_active_at is null) as hidden from public.public_profiles 
 rollback;
 
 -- ---------------------------------------------------------------------------
--- Orders: writable only through the state machine
+-- Reports
 -- ---------------------------------------------------------------------------
 
-\echo '10. nobody can INSERT an order directly                    expect ERROR'
-begin;
-set local role authenticated;
-:as_priya;
-insert into public.orders (listing_id, buyer_id, seller_id, amount_cents, payment_method)
-values ('20000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000003',
-        '00000000-0000-4000-8000-000000000001', 1, 'cash');
-rollback;
-
--- The error message must be identical to the sold/reserved one, or a buyer can
--- probe whether a particular seller blocked them.
-\echo '11. priya CANNOT request from devon, who blocked her       expect ERROR'
-begin;
-set local role authenticated;
-:as_priya;
-select public.request_order('20000000-0000-4000-8000-000000000002', 'cash');
-rollback;
-
-\echo '12. e-Transfer on a cash-only listing is refused           expect ERROR'
-begin;
-set local role authenticated;
-:as_alex;
-select public.request_order('20000000-0000-4000-8000-000000000005', 'etransfer');
-rollback;
-
-\echo '13. ...but cash on that same listing works                  expect ok=t'
-begin;
-set local role authenticated;
-:as_alex;
-select public.request_order('20000000-0000-4000-8000-000000000005', 'cash') is not null as ok;
-rollback;
-
+-- 10-13 and 15 tested the order state machine, dropped in 20261211140000.
 \echo '14. priya CANNOT read reports, not even her own            expect ERROR'
 begin;
 set local role authenticated;
@@ -165,50 +134,13 @@ set local role authenticated;
 select count(*) from private.reports;
 rollback;
 
--- ---------------------------------------------------------------------------
--- The full order flow
--- ---------------------------------------------------------------------------
-
--- Listing 1 already carries a declined request from priya, so accepting hers
--- also proves the auto-decline does not touch orders that are already closed.
 \echo ''
-\echo '15. FULL FLOW: request -> accept -> both confirm -> sold'
-begin;
-set local role authenticated;
-
-:as_priya;
-select public.request_order('20000000-0000-4000-8000-000000000001', 'cash') as oid \gset
-\echo '    a. requested                                       expect active'
-select status from public.listings where id = '20000000-0000-4000-8000-000000000001';
-
-:as_maya;
-select public.accept_order(:'oid', '50000000-0000-4000-8000-000000000001', now() + interval '1 day');
-\echo '    b. accepted                   expect reserved, 1 accepted + 1 declined'
-select status from public.listings where id = '20000000-0000-4000-8000-000000000001';
-select status, count(*) from public.orders
- where listing_id = '20000000-0000-4000-8000-000000000001' group by status order by status;
-
-:as_priya;
-select public.confirm_handoff(:'oid');
-\echo '    c. ONE side only                        expect accepted, NOT completed'
-select status from public.orders where id = :'oid';
-
-:as_maya;
-select public.confirm_handoff(:'oid');
-\echo '    d. both sides      expect completed, sold+sold_at'
-select status, (completed_at is not null) as has_completed_at from public.orders where id = :'oid';
-select status, (sold_at is not null) as has_sold_at from public.listings
- where id = '20000000-0000-4000-8000-000000000001';
-rollback;
-
-\echo ''
-\echo '16. a review needs a COMPLETED order                       expect ERROR'
+\echo '16. a client CANNOT write a review directly             expect ERROR'
 begin;
 set local role authenticated;
 :as_priya;
-insert into public.reviews (order_id, reviewer_id, reviewee_id, rating)
-values ('70000000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000003',
-        '00000000-0000-4000-8000-000000000004', 5);
+insert into public.reviews (reviewer_id, reviewee_id, rating)
+values ('00000000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000004', 5);
 rollback;
 
 -- ---------------------------------------------------------------------------
@@ -216,14 +148,13 @@ rollback;
 -- ---------------------------------------------------------------------------
 
 \echo ''
-\echo '17. the feed view        expect rows=13 saved=3 photoless=3 no_spot=4'
+\echo '17. the feed view                expect rows=13 saved=3 photoless=3'
 begin;
 set local role authenticated;
 :as_alex;
 select count(*) as rows,
        count(*) filter (where is_saved)            as saved,
-       count(*) filter (where primary_image is null) as photoless,
-       count(*) filter (where meetup_spot is null)   as no_spot
+       count(*) filter (where primary_image is null) as photoless
   from public.listing_summaries;
 rollback;
 
@@ -293,4 +224,4 @@ values ('20000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-0000000
 rollback;
 
 \echo ''
-\echo 'Done. Expect exactly ELEVEN errors above: 3, 6, 7, 10, 11, 12, 14, 16, 19, 20, 22.'
+\echo 'Done. Expect exactly EIGHT errors above: 3, 6, 7, 14, 16, 19, 20, 22.'
