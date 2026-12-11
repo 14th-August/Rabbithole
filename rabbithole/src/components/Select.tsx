@@ -49,8 +49,8 @@ export interface SelectOption<T extends string> {
   label: string;
 
   /**
-   * A second line under the label — a meetup spot description, say. `null`
-   * renders nothing, which is the common case.
+   * A second line under the label. `null` renders nothing, which is the
+   * common case.
    */
   hint?: string | null;
 
@@ -76,8 +76,8 @@ export interface SelectProps<T extends string> {
 
   /**
    * What the pill says when nothing is loading and there is nothing to choose.
-   * A campus with no meetup spots is a real state, not an error, so it gets a
-   * sentence rather than an empty sheet.
+   * An empty list is a real state, not an error, so it gets a sentence rather
+   * than an empty sheet.
    */
   emptyMessage?: string;
 
@@ -226,7 +226,7 @@ function SelectRow<T extends string>({ option, isChosen, onPress }: SelectRowPro
           {option.label}
         </Text>
 
-        {/* A real column on meetup_spots, null on most rows. */}
+        {/* Optional, and absent on most options. */}
         {option.hint ? <Text style={styles.rowHint}>{option.hint}</Text> : null}
       </View>
 

@@ -1,9 +1,9 @@
 # Schema
 
 The picture and the access rules. Column detail lives in
-`src/types/database.ts`. Read from the local stack on **2026-12-10**.
+`src/types/database.ts`. Read from the local stack on **2026-12-11**.
 
-**16 tables · 5 views · 33 foreign keys**, plus `private.reports` (written only
+**13 tables · 5 views · 26 foreign keys**, plus `private.reports` (written only
 by `submit_report` / `report_and_block`, readable by nobody).
 
 ## Entity relationships
@@ -11,7 +11,6 @@ by `submit_report` / `report_and_block`, readable by nobody).
 ```mermaid
 erDiagram
     profiles ||--o{ listings : "sells"
-    profiles ||--o{ orders : "buys / sells"
     profiles ||--o{ reviews : "writes / receives"
     profiles ||--o{ saved_listings : "saves"
     profiles ||--o{ conversations : "buyer / seller"
@@ -24,21 +23,14 @@ erDiagram
 
     categories ||--o{ categories : "parent of (unused)"
     categories ||--o{ listings : "primary"
-    categories ||--o{ listing_categories : "also in"
-
-    meetup_spots ||--o{ listings : "default spot"
-    meetup_spots ||--o{ orders : "handoff at"
 
     listings ||--o{ listing_images : "photos"
-    listings ||--o{ listing_categories : "filed in"
     listings ||--o{ saved_listings : "saved as"
     listings ||--o{ conversations : "about"
-    listings ||--o{ orders : "ordered as"
 
     conversations ||--o{ messages : "contains"
     conversations ||--o{ conversation_mutes : "muted by"
     conversations ||--o{ notifications : "about"
-    orders ||--o| reviews : "rated by"
     conversations ||--o{ reviews : "sale rated by"
 ```
 
@@ -46,7 +38,7 @@ erDiagram
 
 | View | Use |
 | --- | --- |
-| `listing_summaries` | The feed: seller, spot, primary image, `is_saved`. |
+| `listing_summaries` | The feed: seller, primary image, `is_saved`. |
 | `listing_detail` | One listing's overlay. |
 | `conversation_summaries` | The inbox: other party, last message, `has_unread`, `is_muted`. Hides threads with users the viewer blocked. |
 | `my_profile` | The caller's own row. |
@@ -72,9 +64,8 @@ Storage API (`sweepMessageMediaCleanup`). SQL can't delete storage objects.
 
 ## Client-callable functions
 
-`is_username_available` (also anon) · `request_order` · `accept_order` ·
-`decline_order` · `confirm_meetup` · `confirm_handoff` · `cancel_order` ·
-`renew_listing` · `remove_listing` · `confirm_item_handoff` · `undo_item_handoff` · `mark_conversation_read` · `edit_message` · `remove_message` ·
+`is_username_available` (also anon) · `begin_password_reset` ·
+`set_listing_images` · `renew_listing` · `remove_listing` · `confirm_item_handoff` · `undo_item_handoff` · `mark_conversation_read` · `edit_message` · `remove_message` ·
 `mark_notifications_read` · `submit_report` · `report_and_block` ·
 `register_device` · `delete_my_account` · `is_account_active` · `submit_sale_rating`
 
@@ -102,8 +93,9 @@ auth hook) is revoked from clients.
   reviews and reports stay. The client deletes the avatar file first.
 - **A sale is rated through `submit_sale_rating` only.** Once both sides
   confirmed the handoff, each rates the other 1-5 once; the review hangs off
-  `conversation_id` (or, for the legacy orders flow, `order_id`). Clients hold
-  SELECT on `reviews` and nothing else.
+  `conversation_id`. Reviews from the retired orders flow are kept with no
+  sale link, and still count toward ratings. Clients hold SELECT on `reviews`
+  and nothing else.
 - **Only an active account acts.** `a1_require_active*` triggers refuse a
   non-active caller's profile and listing edits, message edits, handoff
   confirms, device registration and saves, and refuse messages or new threads
@@ -112,8 +104,8 @@ auth hook) is revoked from clients.
 - **Listing status moves are limited.** A client may go draft → active and
   active ↔ reserved (`a1_guard_status`); removed, expired and sold are set
   only by the server's functions.
-- **Writes with side effects are RPCs.** Orders, conversations, notifications
-  and reports have no client write path; the functions above own them.
+- **Writes with side effects are RPCs.** Notifications, reviews and reports
+  have no client write path; the functions above own them.
 - **A block closes threads.** `apply_block` sets `closed_at`; new messages and
   uploads into a closed thread are refused, and the blocker's message
   notifications from that person are deleted.
@@ -123,7 +115,13 @@ auth hook) is revoked from clients.
   signed by anyone. Chat media is JPEG-only for now.
 - **Sold needs both sides.** `confirm_item_handoff` stamps `seller_sold_at` or
   `buyer_received_at` on the conversation; the listing turns `sold` only once
-  both are set. `undo_item_handoff` takes back your own stamp until then.
+  both are set. `undo_item_handoff` takes back your own stamp until then. It
+  is refused until both have sent a message (`conversations.both_messaged_at`,
+  stamped by a trigger).
+- **A password reset forces a new password.** `begin_password_reset` sets
+  `profiles.must_change_password` (read through `my_profile` only) for a fresh
+  recovery sign-in; a trigger on `auth.users` clears it when the password
+  changes. The app shows only Change Password until then.
 - **Three distinct reporters → one `account_review` notice** to the reported
   account, actor-less so reporters stay anonymous. Dismissed reports don't count.
 - **The feed filters `status` itself** — the listings policy admits sold and
