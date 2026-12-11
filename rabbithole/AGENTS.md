@@ -27,12 +27,12 @@ The git repository root is `Rabbithole/`; the Expo app lives in the nested
 | Path | Holds |
 | --- | --- |
 | `src/app/` | The route table. Every file in it is a URL. |
-| `src/components/` | The three shared auth inputs. Read `src/components/README.md`. |
+| `src/components/` | Shared UI: inputs, sheets, cards, the header glyphs. Read `src/components/README.md`. |
 | `src/types/` | Domain types, plus the generated schema. Read `src/types/README.md`. |
 | `src/lib/` | Supabase client, auth, session, queries. Read `src/lib/README.md`. |
-| `supabase/` | Migrations, RLS, the VIU auth hook, seed. Run the CLI from here. |
+| `supabase/` | Migrations, seed, email templates, checks. `README.md` is the runbook, `SCHEMA.md` the map. Run the CLI from `rabbithole/`. |
 | `.claude/rules/` | The standards imported above. |
-| `.claude/agents/` | `researcher`, `architecture-reviewer`, `code-mentor`, `code-tutor`, `requirements-checker`, `test-engineer`. |
+| `.claude/agents/` | The eleven routed in `workflow.md`'s delegation table. Read `.claude/agents/README.md`. |
 | `.claude/skills/` | `/daily-brief`, `/verify`. |
 | `../ARCHITECTURE.md` | v1/v2 system design. **Gitignored** — local only, and absent in a worktree. |
 
@@ -41,27 +41,27 @@ literal values — see `design-rules.md`.
 
 ## State
 
-**The project was scaled back to working authentication on 2026-10-18.** Scope
-had outrun what was actually built: a feed, saved listings, messaging, orders and
-a 701-line create form existed as code, and none of it had ever run. 24 files
-were deleted on purpose. This is the floor to build out from, one feature at a
-time.
+**Feature-complete for V1 as of 2026-12-10; the work now is testing and release.**
+The plan of record is: tests (pgTAP for the database, then unit, query-layer and
+Maestro end-to-end), GitHub Actions CI, a staging project, then EAS builds and the
+stores. Post-V1 candidates, in order: push notifications, a moderation console,
+textbook features.
 
-- **Works end to end** — sign-up, the SMTP confirmation code, the `@my.viu.ca`
-  gate (a server-side `before_user_created` hook), sign-in, the five-day
-  staleness policy, sign-out, and the one-shot welcome splash.
-- **The signed-in app** is five tabs. Discover (`(tabs)/index.tsx`) is the
-  browse feed, Create posts a listing, and `profile.tsx` shows your own fields
-  and a sign-out button. Messages, Saved and Uploads are still placeholders.
+- **Auth** — sign-up with an emailed 6-digit code, the server-side `@my.viu.ca`
+  gate (`before_user_created`), sign-in, the five-day staleness policy, forgot
+  password (an emailed code, then a forced new password), change password, and
+  account deletion.
+- **The signed-in app** — five tabs, all built. Discover is the feed with search,
+  filters and the listing detail popup; Messages is the inbox, with threads at
+  `conversation/[id]`; Create posts a listing; Saved holds hearted listings;
+  Uploads is your own listings with edit (`edit/[id]`), renew and remove.
+  Profiles, notifications and the handoff-then-rate flow sit above the tabs.
 - **The database** — 13 public tables, RLS, triggers, views; `supabase/SCHEMA.md`
-  is the map. Orders, meetup spots and secondary categories were dropped on
-  2026-12-11 as unused; `user_devices` stays for push notifications.
-  `src/types/database.ts` is generated from it and in sync.
-- **Kept but unused** — `formatRating` and `formatRelativeTime` in
-  `lib/utils/format.ts`, and the save/unsave queries still only in git history
-  at `9180fd2^`. The feed card shows neither a seller nor an age, and the heart
-  is display-only.
-- **Next** — one feature, briefed before it is written. The listing detail
-  overlay a card taps through to, saving a listing, and Discover's search and
-  filter sheet are the three the feed leaves open.
-- **No tests.** `test-engineer` has a harness to set up when that starts.
+  is the map. `user_devices` is unused, kept for push notifications.
+  `src/types/database.ts` is generated from it and in sync. Hosted has every
+  migration.
+- **Tests** — none automated yet. `supabase/checks/rls.sql` is a hand-run
+  permission check; `test-engineer` sets up the harness when that work starts.
+- **Launch blockers outside the code** — Resend has no verified domain, so hosted
+  email reaches only the owner's address; the hosted email templates and rate
+  limit are set by hand (`supabase/README.md`, the dashboard checklist).

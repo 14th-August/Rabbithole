@@ -23,7 +23,7 @@ npx expo install -- --save-dev @testing-library/react-native
 ```
 
 Use `npx expo install`, **never** `npm install` — Expo pins to SDK-compatible
-versions and a hand-picked version of `jest-expo` will not match SDK 57. Then add a
+versions and a hand-picked version of `jest-expo` will not match SDK 58. Then add a
 `jest` preset of `jest-expo` and a `"test": "jest"` script.
 
 **Confirm with the user before installing anything.** Dependencies are an

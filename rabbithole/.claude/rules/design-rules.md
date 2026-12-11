@@ -2,10 +2,8 @@
 
 How Rabbithole looks and behaves. Loaded into every session via `AGENTS.md`.
 
-The app was scaled back to working authentication on 2026-10-18. What exists is
-sign-in, sign-up, email verification, the welcome splash, and a signed-in screen
-showing your own profile. Everything below describes that, and nothing more —
-rules for screens that do not exist were removed, not deferred into prose.
+Everything below describes screens that exist. A rule for a screen that does
+not exist yet is not written ahead of it.
 
 ## Styling
 
@@ -92,7 +90,7 @@ the literal into the file that needs it.
 | Tertiary / labels | `#6B7688` |
 | Placeholder | `#9AA4B4` |
 | Brand — links, fills, selection, back arrow | `#023b8b`. The only blue for UI; the lighter `#0165F2` is retired there 2026-12-10 |
-| Rabbit blue � the logo's circle; boot, splash, welcome and email header backgrounds only | `#0165F2` |
+| Rabbit blue — the logo's circle; boot, splash, welcome and email header backgrounds only | `#0165F2` |
 | On brand | `#FFFFFF` |
 | Error | `#DC2626` |
 | Presence: active / today / older | `#16A34A` / `#F59E0B` / `#DC2626`, always with a label |

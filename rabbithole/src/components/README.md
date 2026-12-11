@@ -36,12 +36,12 @@ to answer rather than a prop three callers would have to thread.
 
 | Component | Purpose |
 | --- | --- |
-| `BootScreen` | Branded launch placeholder, colour-matched to the native splash so the handover is invisible. |
+| `BootScreen` | The launch screen while the session and profile load, in the rabbit blue the native splash uses, so the handover is invisible. |
 | `Button` | The pill button, in `primary` (filled brand) and `ghost` (text-only) variants. Owns the disabled and in-flight treatments. |
 | `Field` | The pill text input. Owns the geometry, the error colouring, and placing the message beneath. Takes an optional `trailing` accessory. |
 | `FieldError` | One line of danger-coloured text with an alert icon, announced to screen readers. Used both against a field and, on its own, for form-level failures. |
 | `Chips` | Two row-of-pills controls: `ChipPicker` chooses one, `ChipToggles` chooses any. Share a pill and nothing else. |
-| `Select` | The pill that opens a bottom sheet of options. Owns its loading, empty and disabled states, because a spot list cannot populate until a campus is chosen. Pass `icon` for a 44pt icon trigger instead of the labelled pill. |
+| `Select` | The pill that opens a bottom sheet of options. Owns its loading, empty and disabled states, because its options can arrive after the sheet does. Pass `icon` for a 44pt icon trigger instead of the labelled pill. |
 | `FilterSheet` | Discover's funnel button and the two-level sheet behind it: an overview of four rows with their current values, drilling into campus, category, price and recency. Owns the campus list and the sort options; takes the categories as data. |
 | `ListingCard` | One listing in a two-column grid: photo under a condition chip and a save heart, then the title with campus and price beneath, outlined in the selected blue. Takes a resolved image URL and a save handler — it never reaches for the client. |
 | `ListingDetailSheet` | The centred popup a card opens, per the card wireframe: close button and title, swipeable photos, the seller's avatar, name and price, then the details scrolling between two rules, and a static footer — Message Seller, or the owner's Edit / Renew / Remove stacked on Uploads. Takes resolved photo and avatar URLs. |
@@ -49,7 +49,7 @@ to answer rather than a prop three callers would have to thread.
 | `SaveButton` | The heart over a listing photo. A 28pt circle with a `hitSlop` to the 44pt floor, so it clears the tap-target minimum without breaking its height parity with the condition chip. |
 | `PhotoPicker` | The photo well. Camera or library, a cap passed in as a prop, cover badge on the first. Holds nothing — the screen owns the array. |
 | `ScreenHeader` | The pinned top header every tab screen wears — the title row, clearing the bell and profile glyphs `(tabs)/_layout.tsx` floats over every screen. Takes an optional `children` for controls beneath the title, the way Discover's filter and search sit under it. |
-| `MessageBox` | One conversation row in the Messages inbox — full width, edge to edge, not a bordered card. Avatar, username and last message on the left; the listing title and date on the right. UI only so far — `onPress` is accepted but unused until a thread screen exists. |
+| `MessageBox` | One conversation row in the Messages inbox — full width, edge to edge, not a bordered card. Avatar, username and last message on the left; the listing title and date on the right. `onPress` opens the thread. |
 | `ActionSheet` | Every options menu: a slide-up sheet with the options in one rounded card and Cancel in its own card beneath (Wireframes 2). Takes the options as data, plus an optional note and error; a second step swaps the options rather than stacking a second Modal. |
 | `ProfileView` | A profile's body (Wireframes 2): avatar with presence dot, username, campus pill, three stats (available items, member since, rating), the bio box, and a sideways row of `ListingCard`s. Presentational; `ProfileSkeleton` is its loading state. |
 | `ProfileSettingsSheet` | The gear's `ActionSheet`: Change password (opens `/change-password`), Sign out, Delete account (with a confirming step). Uses `useAccountActions`. |
@@ -57,6 +57,8 @@ to answer rather than a prop three callers would have to thread.
 | `HeaderGlyphs` | Floats `NotificationBell` and `ProfileGlyph` on screens pushed above the tabs. |
 | `RatingSheet` / `RatingCard` | Rating the other side of a completed sale, 1-5 stars, final once sent: the slide-up sheet, and the thread's "Rate X" pill that becomes "You rated X ★N". |
 | `ConversationMenu` | A thread's ⋮ options, on `ActionSheet` — see details, see profile, mute, mark sold/received, report — and the report-reason step it swaps to (Cancel there is Back). Presentational; the screen owns every action. |
+| `MessageActionSheet` | The long-press menu on your own message: edit, remove, cancel. On `ActionSheet`. |
+| `HandoffBanner` / `HandoffStatus` | The thread's "Received"/"Sold" and "Still waiting" pills, and the notice at the top of the chat. The screen decides the stage with `handoffStage`; the pills appear only once both sides have messaged. |
 | `MediaViewer` | A chat photo or video full screen. Mounts its one video player only while a video is open, so a thread never holds more than one native decoder. |
 | `MessageActionSheet` | The `ActionSheet` a long-press on your own message opens: Edit (text only), Remove, Cancel; past 15 minutes, only a note and Cancel. Presentational. |
 | `HandoffBanner` | The thread's "Have you sold / received this item?" strip, and `HandoffStatus`, the notice at the top of the chat. Presentational; the stage comes from `handoffStage` in `lib/utils`. |
@@ -127,13 +129,9 @@ Two things that fell out of building them:
   forbids encoding meaning in colour alone, and the glyph reads the colour back
   from the label's style entry so the two cannot drift apart.
 
-`MessageBox` is the same exception again, taken on 2026-11-09. It has one
-caller (`messages.tsx`, against mock props) and the rule at the top would
-have kept it inline until a second screen needed it — but Messages is where
-the real inbox is being built out feature by feature, and this is the first
-piece of it. It's in the same position `Chips` and `Select` started from:
-expect a second caller once a conversation can actually be opened from a
-listing detail screen, not before.
+`MessageBox` is the same exception again, taken on 2026-11-09, while the inbox
+was being built out feature by feature. It still has one caller,
+`messages.tsx`.
 
 ## `ScreenHeader` landed on 2026-11-09
 

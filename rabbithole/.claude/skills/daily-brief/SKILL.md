@@ -82,9 +82,9 @@ Only report what the checks above actually found. For each:
 
 - **Typecheck** — clean or the specific errors.
 - **Theme leftovers** — any surviving `@/theme` or `useTheme` reference. The
-  folder was deleted in the 2026-10-18 scale-down, so a hit means a file was
-  restored from an old branch without being converted.
-- **Splash literal drift** — `#023b8b` and the mark width in `BootScreen.tsx` and
+  folder no longer exists, so a hit means a file was restored from an old branch
+  without being converted.
+- **Splash literal drift** — `#0165F2` and the mark width in `BootScreen.tsx` and
   `WelcomeOverlay.tsx` must still match `app.json`. A mismatch flickers at the
   native-to-JS handover.
 - **Open markers** — TODO/FIXME worth acting on.
@@ -104,9 +104,9 @@ surface one that is actually blocking work *now*, not the whole list.
 - **Why now** — what it unblocks, or what it costs to defer.
 - **Rough size** — a quick change, a session, or a multi-session project.
 
-Rank by what unblocks the most downstream work, not by what is easiest. Respect the
-established order: theme and types exist, so components come before screens, screens
-before the schema, and payments stay deferred to v2. If the user gave a focus in
+Rank by what unblocks the most downstream work, not by what is easiest. V1 is
+feature-complete, so testing and release work outrank new features, and payments
+stay deferred to v2. If the user gave a focus in
 `$ARGUMENTS`, weight toward it — but if the top recommendation lies outside that
 focus, say so and explain why.
 

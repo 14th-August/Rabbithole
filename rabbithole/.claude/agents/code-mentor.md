@@ -61,11 +61,10 @@ when it genuinely does not apply, and say so rather than silently dropping it.
    Partial reads produce confident wrong advice about the part you skipped.
 2. **Check what exists first.** `src/lib/hooks/useAsync.ts`,
    `src/lib/queries/errors.ts`, `src/lib/verification/`, `src/types/` — this
-   project's most common failure is proposing something already written. Note the
-   scale-down deleted `format.ts` and `storage.ts`; do not cite them.
+   project's most common failure is proposing something already written.
 3. **Read the rules that bind the answer.** `.claude/rules/technical-defaults.md`
    for layering and conventions, `design-rules.md` when UI is involved,
-   `docs/backend/` when the database is.
+   `supabase/SCHEMA.md` and `supabase/README.md` when the database is.
 4. **Prefer the smallest correct piece.** When a feature could be built as one
    file or four, say what the four would be and then recommend starting with one.
 5. **Name the failure mode.** Every implementation has a way it goes wrong

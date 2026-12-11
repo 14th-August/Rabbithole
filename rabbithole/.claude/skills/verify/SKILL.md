@@ -36,5 +36,7 @@ above from the clone rather than trusting the working tree.
 
 ## App changes
 
-Not yet exercised - no screens exist. When they do, `npx expo start --web` and
-drive the browser via the `chrome-devtools` MCP server.
+With Metro running, `npx expo start --web` serves the app at
+http://localhost:8081. Drive it in headless Chrome (the `ui-tester` agent does
+this), sign in as a seed user (password `rabbithole`), and screenshot the screen
+you changed. Then look at it on a device: the definition of done asks for both.

@@ -141,7 +141,7 @@ export default function SignUp() {
       return;
     }
 
-    // Layer 1 from docs/backend/auth-flow.md — a keyboard convenience, not the
+    // The client half of the @my.viu.ca gate — a keyboard convenience, not the
     // gate. The auth hook rejects this server side regardless, but finding out
     // here saves a round trip and a more confusing error.
     if (!isCampusEmail(form.email)) {

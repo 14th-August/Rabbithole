@@ -6,7 +6,7 @@
 
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
-// `expo-router` directly is the deprecated path in SDK 57.
+// `expo-router` directly is the deprecated path since SDK 57.
 import { Tabs } from "expo-router/js-tabs";
 import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";

@@ -9,8 +9,10 @@ rather than shape, and everything that talks to Supabase.
 | --- | --- |
 | `supabase.ts` | The client, its session storage, and token refresh |
 | `verification/` | Sign-up, sign-in, the current session, and the form checks that guard them |
-| `queries/` | `errors.ts` (raw failures to sentences), `rows.ts` (the view-nullability cast), and one module per thing touched: `profiles.ts`, `listings.ts`, `categories.ts`, `storage.ts`, `conversations.ts`, `messages.ts`, `notifications.ts`, `reviews.ts` |
-| `hooks/` | `useAsync` — one request's lifecycle; `usePaged` — an accumulating paged list |
+| `queries/` | `errors.ts` (raw failures to sentences), `rows.ts` (the view-nullability cast), and one module per thing touched: `profiles.ts`, `listings.ts`, `categories.ts`, `storage.ts`, `conversations.ts`, `messages.ts`, `notifications.ts`, `reviews.ts`, `saved.ts` |
+| `hooks/` | Screen state. The two building blocks are `useAsync` (one request's lifecycle) and `usePaged` (an accumulating paged list); the rest compose them per feature: the inbox, a thread and its media, a listing's detail, a profile page, the save heart, account actions, presence, and the bell's unread count |
+| `saves.tsx` | `SavesProvider`: one save state shared by every grid that shows a heart, so Discover and Saved never disagree |
+| `overlay.tsx` | `OverlayProvider`: whether a full-screen sheet is open, so the floating header glyphs can step aside |
 | `images.ts` | Re-encoding a picked photo to JPEG before it is uploaded |
 | `confirm.ts` | `confirmAction`: a yes/no prompt that also works on web, where `Alert.alert` does nothing |
 | `media.ts` | Picking one photo or video for a chat: photos through `normalizeToJpeg`, videos checked against the 30 s / 50 MB caps without being read into memory |
@@ -25,9 +27,9 @@ because its modules are domain areas rather than one subject.
 
 - **Types.** Those are `src/types`, which holds no behaviour. The split is why
   formatters live here at all.
-- **Components.** `src/components`. Nothing in this folder renders — with the one
-  exception of `verification/session.tsx`, which is a provider and renders only
-  its children.
+- **Components.** `src/components`. Nothing in this folder renders — except the three
+  providers (`verification/AuthProvider.tsx`, `saves.tsx`, `overlay.tsx`), which
+  render only their children.
 - **Fixtures.** Test data lives in `supabase/seed.sql`, loaded by `supabase db reset`.
 - **Routing.** No module here navigates. `verification/` returns an outcome and
   the screen decides where to go, because the same `signIn` is called from two
@@ -68,8 +70,8 @@ Node, which is what will make them testable without a React tree.
 ## Why `verification/` and not `auth/`
 
 The folder covers more than the two auth calls: it also holds who is signed in
-(`session.tsx`), the five-day staleness policy (`sessionAge.ts`), the one-shot
-post-signup greeting (`welcome.ts`), and the client-side email and username
+(`AuthProvider.tsx`), the five-day staleness policy (`sessionAge.ts`), the one-shot
+post-signup greeting (`welcome.ts`), the mid-reset hold (`resetPending.ts`), and the client-side email and username
 checks (`validation.ts`). Those only make sense next to each other — `signIn`
 writes the stamp that `SessionProvider` reads, and `confirmSignUp` sets the flag
 that `WelcomeOverlay` consumes.
@@ -113,13 +115,9 @@ build error rather than a raw `"like_new"` leaking onto a card. `formatCampus`
 is new, and is the one source for both the Discover filter sheet and the card's
 campus line.
 
-`formatRating` and `formatRelativeTime` have no caller yet; the feed card shows
-neither a seller nor an age. They are kept for the next card iteration.
-
 ## Calling Supabase
 
-The full guide is [`docs/backend/supabase-api-guide.md`](../../../docs/backend/supabase-api-guide.md).
-The two things worth repeating:
+The two things to know:
 
 **`supabase-js` returns `{ data, error }` and does not throw.** An unchecked
 call is a silent failure that surfaces three screens later as an empty list.

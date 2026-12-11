@@ -1,6 +1,6 @@
 # Rabbithole — Expo app
 
-This directory contains the Expo (SDK 57) application. Project overview, setup instructions, and the full layout reference live in the [repository README](../README.md).
+This directory contains the Expo (SDK 58) application. Project overview, setup instructions, and the full layout reference live in the [repository README](../README.md).
 
 ```bash
 npm install
