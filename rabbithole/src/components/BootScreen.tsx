@@ -51,7 +51,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     // Must equal `expo-splash-screen.backgroundColor` in app.json, which the OS
     // paints before any JavaScript runs. A mismatch flashes at the handover.
-    backgroundColor: "#023b8b",
+    // The rabbit logo's own blue.
+    backgroundColor: "#0165F2",
   },
   mark: {
     width: MARK_WIDTH,

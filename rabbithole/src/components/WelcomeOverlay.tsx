@@ -105,7 +105,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     // Must match `BootScreen` and `expo-splash-screen.backgroundColor` in
     // app.json, so the first run never changes colour under the user.
-    backgroundColor: "#023b8b",
+    // The rabbit logo's own blue.
+    backgroundColor: "#0165F2",
   },
   mark: {
     width: MARK_WIDTH,
