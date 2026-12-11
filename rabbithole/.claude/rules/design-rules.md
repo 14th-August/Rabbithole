@@ -83,7 +83,7 @@ the literal into the file that needs it.
 
 | Role | Value |
 | --- | --- |
-| Page background | `#FFFFFF`, painted by the navigator theme; pages are transparent |
+| Page background | `#FFFFFF`, painted by the navigator theme; pages are transparent. The five tabs add `assets/images/tab-background.png` over it, per scene, in `(tabs)/_layout.tsx` |
 | Card / auth page | `#FFFFFF` |
 | Input fill | `#EFF1F5` |
 | Hairline | `#E2E6ED` |
@@ -91,7 +91,8 @@ the literal into the file that needs it.
 | Secondary text | `#4C5566` |
 | Tertiary / labels | `#6B7688` |
 | Placeholder | `#9AA4B4` |
-| Brand — links, fills, selection, back arrow | `#023b8b`. The only blue; the lighter `#0165F2` was retired 2026-12-10 |
+| Brand — links, fills, selection, back arrow | `#023b8b`. The only blue for UI; the lighter `#0165F2` is retired there 2026-12-10 |
+| Rabbit blue � the logo's circle; boot, splash, welcome and email header backgrounds only | `#0165F2` |
 | On brand | `#FFFFFF` |
 | Error | `#DC2626` |
 | Presence: active / today / older | `#16A34A` / `#F59E0B` / `#DC2626`, always with a label |
@@ -117,7 +118,7 @@ app-wide default font -- and none sets `fontWeight` or `fontStyle`.
 
 ### Three literals that must not drift
 
-- **`#023b8b`** in `BootScreen.tsx` and `WelcomeOverlay.tsx` must equal
+- **`#0165F2`** in `BootScreen.tsx` and `WelcomeOverlay.tsx` must equal
   `expo-splash-screen.backgroundColor` in `app.json`. The OS paints the native
   splash from that value before any JavaScript runs; a mismatch flickers at the
   handover and reads as a bug.

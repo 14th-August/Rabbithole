@@ -1,15 +1,17 @@
 /*
- * Date: 2026-11-16
- * The signed-in app's tab bar, plus the bell and profile glyphs floating over it.
+ * Date: 2026-12-10
+ * The signed-in app's tab bar and backdrop, plus the bell and profile glyphs over it.
  * Arranges every screen in src/app/(tabs).
  */
 
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { Image } from "expo-image";
 // `expo-router` directly is the deprecated path in SDK 57.
 import { Tabs } from "expo-router/js-tabs";
 import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import background from "@/assets/images/tab-background.png";
 import { NotificationBell } from "@/components/NotificationBell";
 import { ProfileGlyph } from "@/components/ProfileGlyph";
 import { useOverlay } from "@/lib/overlay";
@@ -62,9 +64,17 @@ export default function TabLayout() {
             than being cut off at a scene edge above it. */}
       <View style={styles.screen}>
         <Tabs
+          // Per scene, not one backdrop behind the navigator: visited tabs stay
+          // mounted, so a transparent scene would show the tab beneath it.
+          screenLayout={({ children }) => (
+            <View style={styles.screen}>
+              <Image source={background} style={styles.backdrop} contentFit="cover" />
+              {children}
+            </View>
+          )}
           screenOptions={{
             headerShown: false,
-            // Opaque white: visited tabs stay mounted behind this one.
+            // Opaque white under the backdrop, while its image decodes.
             sceneStyle: styles.scene,
             tabBarActiveTintColor: styles.tabIconSelected.color,
             tabBarInactiveTintColor: styles.tabIcon.color,
@@ -192,6 +202,9 @@ function HeaderButtons() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
+  },
+  backdrop: {
+    ...StyleSheet.absoluteFill,
   },
   scene: {
     // Page background.
