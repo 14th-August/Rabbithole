@@ -1,7 +1,7 @@
 # Schema
 
 The picture and the access rules. Column detail lives in
-`src/types/database.ts`. Read from the local stack on **2026-12-11**.
+`src/types/database.ts`. Read from the local stack on **2026-12-10**.
 
 **13 tables · 5 views · 26 foreign keys**, plus `private.reports` (written only
 by `submit_report` / `report_and_block`, readable by nobody).

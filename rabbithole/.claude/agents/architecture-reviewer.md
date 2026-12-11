@@ -46,9 +46,9 @@ Ordered by how expensive they are to discover late:
 4. **Layering violations.** A screen importing `lib/supabase` for *data* instead
    of going through `lib/queries`. Passing the client to an auth function is
    fine and intended.
-5. **Scope creep past auth.** The project was scaled back to working
-   authentication on purpose. A new screen, query module, or type that is not in
-   service of a feature the user actually asked for is a finding, not progress.
+5. **Scope creep past V1.** V1 is feature-complete and the work now is testing
+   and release. A new screen, query module, or type that is not in service of a
+   feature the user actually asked for is a finding, not progress.
 6. **Missing states.** A data-rendering component with no empty, loading, or error
    path. `null` avatars, `null` ratings, and photoless listings are the common case.
 7. **`service_role` anywhere near client code.** It bypasses RLS entirely. v1 has

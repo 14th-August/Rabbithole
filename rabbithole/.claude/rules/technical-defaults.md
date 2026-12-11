@@ -162,5 +162,4 @@ dependency:
 - State manager (Zustand / Redux / Jotai)
 - Data fetching (TanStack Query / SWR)
 - Forms and validation (react-hook-form / zod)
-- Backend client (`@supabase/supabase-js` is planned, not installed)
 - Anything payment-related — see `ARCHITECTURE.md`, deferred to v2 on purpose

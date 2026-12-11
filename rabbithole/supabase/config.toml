@@ -258,9 +258,9 @@ otp_expiry = 3600
 #      A from-address on an unverified domain is refused the same way.
 #
 # Verifying a domain lifts both at once. It is a prerequisite for real users,
-# not a scaling concern — see docs/backend/roadmap.md, Phase 0.
+# not a scaling concern — see the dashboard checklist in supabase/README.md.
 #
-# Port 587 (STARTTLS), NOT the 465 in docs/backend/setup.md. GoTrue opens the
+# Port 587 (STARTTLS), NOT 465. GoTrue opens the
 # connection in plaintext and waits for a 220 greeting; 465 is implicit TLS and
 # sends none, so GoTrue hangs and the request 504s after 10s. Verified 2026-09-29.
 [auth.email.smtp]

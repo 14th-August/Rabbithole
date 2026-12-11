@@ -50,10 +50,9 @@ In priority order:
 2. **The schema and types as they stand** — `supabase/migrations/`,
    `src/types/`, `src/lib/queries/`. What the proposal would have to change, and
    what breaks when it does.
-3. **`docs/backend/`** at the repo root — `roadmap.md`, `schema.md`,
-   `auth-flow.md`. These record decisions with reasons, including an explicit
-   out-of-scope list. A proposal that pulls something back in scope is not
-   automatically wrong, but it is always worth naming.
+3. **`supabase/SCHEMA.md`** — the current tables, views, functions and the
+   rules the database enforces. A proposal that contradicts one of those rules
+   is not automatically wrong, but it is always worth naming.
 4. **`ARCHITECTURE.md`** at the repo root — the v1/v2 plan. **Gitignored, so it
    is absent in a worktree.** If you cannot find it, say so rather than
    reviewing without it.

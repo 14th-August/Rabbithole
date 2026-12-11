@@ -4,8 +4,7 @@
 --   what they are supposed to refuse.
 -- Does not own: that the happy path works. Any screen demonstrates that. A
 --   policy that never denies has not been tested, and that is the whole point
---   of this file — workflow.md's definition of done and roadmap.md's
---   verification step 3 both ask for exactly these.
+--   of this file.
 --
 -- Not in supabase/tests/ on purpose: `supabase test db` runs that directory
 -- through pg_prove and expects pgTAP, and this is a plain psql script. Moving
